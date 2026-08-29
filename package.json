@@ -1,0 +1,13 @@
+{
+  "name": "hearth",
+  "version": "1.0.0",
+  "description": "A tiny home chore app for two",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

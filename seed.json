@@ -1,0 +1,22 @@
+{
+  "_comment": "Starter chores — replace these after the house walkthrough (Settings → Import). freq: 'daily' or 1/2/4 (every N weeks). day: 0=Mon … 6=Sun. assign: 'alt' alternates between you two each round; 'p1'/'p2' pins it. altOffset staggers who starts. anchor staggers which week a 2/4-week chore lands on.",
+  "chores": [
+    { "name": "Kitchen reset — dishes, counters, sink", "room": "Kitchen", "minutes": 15, "freq": "daily", "assign": "alt", "altOffset": 0 },
+    { "name": "Evening tidy-up", "room": "Whole house", "minutes": 10, "freq": "daily", "assign": "alt", "altOffset": 1 },
+
+    { "name": "Vacuum main areas", "room": "Living room", "minutes": 20, "freq": 1, "day": 0, "assign": "alt", "altOffset": 0 },
+    { "name": "Clean bathrooms", "room": "Bathroom", "minutes": 25, "freq": 1, "day": 1, "assign": "alt", "altOffset": 1 },
+    { "name": "Trash & recycling out", "room": "Outside", "minutes": 5, "freq": 1, "day": 1, "assign": "alt", "altOffset": 0 },
+    { "name": "Mop hard floors", "room": "Kitchen", "minutes": 20, "freq": 1, "day": 2, "assign": "alt", "altOffset": 1 },
+    { "name": "Laundry — wash & fold", "room": "Laundry", "minutes": 30, "freq": 1, "day": 3, "assign": "alt", "altOffset": 0 },
+    { "name": "Dust & wipe surfaces", "room": "Living room", "minutes": 15, "freq": 1, "day": 4, "assign": "alt", "altOffset": 1 },
+    { "name": "Change bed sheets", "room": "Bedroom", "minutes": 15, "freq": 1, "day": 5, "assign": "alt", "altOffset": 0 },
+    { "name": "Yard & porch pickup", "room": "Outside", "minutes": 30, "freq": 1, "day": 5, "assign": "alt", "altOffset": 1 },
+
+    { "name": "Fridge cleanout", "room": "Kitchen", "minutes": 15, "freq": 2, "day": 6, "assign": "alt", "altOffset": 0, "anchor": 0 },
+    { "name": "Wipe appliances & microwave", "room": "Kitchen", "minutes": 10, "freq": 2, "day": 6, "assign": "alt", "altOffset": 1, "anchor": 1 },
+
+    { "name": "Baseboards & door frames", "room": "Whole house", "minutes": 20, "freq": 4, "day": 6, "assign": "alt", "altOffset": 0, "anchor": 2 },
+    { "name": "Windows — inside glass", "room": "Whole house", "minutes": 25, "freq": 4, "day": 6, "assign": "alt", "altOffset": 1, "anchor": 3 }
+  ]
+}
