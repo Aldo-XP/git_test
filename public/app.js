@@ -29,6 +29,26 @@ const $ = (sel, el) => (el || document).querySelector(sel);
 const $$ = (sel, el) => [...(el || document).querySelectorAll(sel)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* ---------------- appearance (per-phone: localStorage) ---------------- */
+const PALETTE_BG = {
+  warm: { light: '#f6f1e7', dark: '#211b16' },
+  green: { light: '#eef4e9', dark: '#16211a' },
+};
+const getMode = () => { const m = localStorage.getItem('hearth.mode'); return m === 'light' || m === 'dark' ? m : 'auto'; };
+const getPalette = () => (localStorage.getItem('hearth.palette') === 'green' ? 'green' : 'warm');
+
+function applyAppearance() {
+  const mode = getMode(), pal = getPalette();
+  const de = document.documentElement;
+  if (mode === 'auto') delete de.dataset.mode; else de.dataset.mode = mode;
+  if (pal === 'warm') delete de.dataset.palette; else de.dataset.palette = pal;
+  const bg = PALETTE_BG[pal];
+  $$('meta[name="theme-color"]').forEach((m) => {
+    const wants = (m.media || '').includes('dark') ? 'dark' : 'light';
+    m.content = mode === 'auto' ? bg[wants] : bg[mode];
+  });
+}
+
 const people = () => (S.data ? S.data.people : []);
 const person = (id) => people().find((p) => p.id === id) || { id, name: '?', color: '#999' };
 const otherId = (id) => (id === 'p1' ? 'p2' : 'p1');
@@ -447,6 +467,22 @@ function openSettings() {
       </div>
 
       <div class="set-section">
+        <h4>Appearance · just this phone</h4>
+        <div class="card" style="padding:14px">
+          <div class="field"><label>Mode</label>
+            <div class="seg" id="seg-mode">
+              ${[['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-mode-set="${v}" class="${getMode() === v ? 'on' : ''}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:2px"><label>Look</label>
+            <div class="seg" id="seg-pal">
+              ${[['warm', '🔥 Ember'], ['green', '🌿 Evergreen']].map(([v, l]) => `<button data-pal-set="${v}" class="${getPalette() === v ? 'on' : ''}">${l}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-section">
         <h4>Names</h4>
         <div class="card" style="padding:14px">
           <div class="field-row">
@@ -513,6 +549,20 @@ function openSettings() {
       $('#me-chip').style.cssText = pcVar(me.id);
       $('#me-name').textContent = me.name;
       toast(`This phone is ${me.name}'s`);
+      return;
+    }
+    const modeBtn = closest('[data-mode-set]');
+    if (modeBtn) {
+      localStorage.setItem('hearth.mode', modeBtn.dataset.modeSet);
+      applyAppearance();
+      $$('#seg-mode button', page).forEach((b) => b.classList.toggle('on', b.dataset.modeSet === getMode()));
+      return;
+    }
+    const palBtn = closest('[data-pal-set]');
+    if (palBtn) {
+      localStorage.setItem('hearth.palette', palBtn.dataset.palSet);
+      applyAppearance();
+      $$('#seg-pal button', page).forEach((b) => b.classList.toggle('on', b.dataset.palSet === getPalette()));
       return;
     }
     if (closest('[data-save-names]')) {
@@ -766,4 +816,5 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
+applyAppearance();
 refresh();

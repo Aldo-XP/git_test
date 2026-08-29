@@ -10,6 +10,8 @@
   --p1: #c4593a;
   --p2: #2e6e73;
   --amber: #d99a2b;
+  --amber-ink: #8a5e10;
+  --accent: #d99a2b;
   --danger: #b3452f;
   --radius: 14px;
   --serif: "Iowan Old Style", "Palatino Nova", Palatino, "Palatino Linotype", Georgia, serif;
@@ -19,8 +21,9 @@
   color-scheme: light dark;
 }
 
+/* dark (warm) — follows the phone, unless a mode is forced in Settings */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-mode="light"]) {
     --bg: #211b16;
     --card: #2b241e;
     --ink: #efe7da;
@@ -30,9 +33,57 @@
     --p1: #e0764f;
     --p2: #56a8ad;
     --amber: #e3ac4e;
+    --amber-ink: #e3ac4e;
+    --accent: #e3ac4e;
     --danger: #e06a50;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
   }
+}
+:root[data-mode="dark"] {
+  --bg: #211b16;
+  --card: #2b241e;
+  --ink: #efe7da;
+  --muted: #a29684;
+  --line: #3b322a;
+  --soft: #352d25;
+  --p1: #e0764f;
+  --p2: #56a8ad;
+  --amber: #e3ac4e;
+  --amber-ink: #e3ac4e;
+  --accent: #e3ac4e;
+  --danger: #e06a50;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* Evergreen — vibrant green look; warning chips stay amber, people keep their colors */
+:root[data-palette="green"] {
+  --bg: #eef4e9;
+  --card: #fbfdf7;
+  --ink: #1f2a21;
+  --muted: #5f7263;
+  --line: #d5e3cd;
+  --soft: #e3ecd9;
+  --accent: #3e9e52;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="green"]:not([data-mode="light"]) {
+    --bg: #16211a;
+    --card: #1e2b22;
+    --ink: #e5efe3;
+    --muted: #92a893;
+    --line: #2c3d30;
+    --soft: #253427;
+    --accent: #55c96e;
+  }
+}
+:root[data-palette="green"][data-mode="dark"] {
+  --bg: #16211a;
+  --card: #1e2b22;
+  --ink: #e5efe3;
+  --muted: #92a893;
+  --line: #2c3d30;
+  --soft: #253427;
+  --accent: #55c96e;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -58,7 +109,7 @@ input, textarea, select {
   padding: 10px 12px;
   width: 100%;
 }
-input:focus, textarea:focus, select:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: transparent; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
 
 /* ---------- header ---------- */
 .top {
@@ -99,7 +150,7 @@ main { padding: 4px 16px 24px; max-width: 560px; margin: 0 auto; }
 /* ---------- progress ---------- */
 .progress-wrap { margin: 4px 0 18px; }
 .progress { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
-.progress i { display: block; height: 100%; background: var(--amber); border-radius: 99px; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.progress i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 .progress-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
 
 /* ---------- sections & chore rows ---------- */
@@ -150,20 +201,19 @@ main { padding: 4px 16px 24px; max-width: 560px; margin: 0 auto; }
   background: var(--soft); border-radius: 99px; padding: 2px 8px;
   white-space: nowrap;
 }
-.chip.amber { color: #8a5e10; background: color-mix(in srgb, var(--amber) 22%, transparent); }
+.chip.amber { color: var(--amber-ink); background: color-mix(in srgb, var(--amber) 22%, transparent); }
 .chip.red { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-@media (prefers-color-scheme: dark) { .chip.amber { color: var(--amber); } }
 
 /* ---------- ember (all done) ---------- */
 .ember {
   text-align: center; padding: 30px 16px 26px; margin: 6px 0 16px;
   border-radius: var(--radius);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--amber) 20%, transparent), transparent 75%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 20%, transparent), transparent 75%);
 }
 .ember .flame { font-size: 40px; display: inline-block; animation: glow 2.6s ease-in-out infinite; }
 @keyframes glow {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--amber) 60%, transparent)); }
-  50% { transform: scale(1.07); filter: drop-shadow(0 0 16px color-mix(in srgb, var(--amber) 85%, transparent)); }
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
+  50% { transform: scale(1.07); filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 85%, transparent)); }
 }
 .ember h3 { font-family: var(--serif); font-size: 20px; margin: 10px 0 2px; }
 .ember p { color: var(--muted); font-size: 14px; margin: 0; }
@@ -183,10 +233,10 @@ main { padding: 4px 16px 24px; max-width: 560px; margin: 0 auto; }
   padding: 10px 14px 8px; font-weight: 700; font-size: 14px;
 }
 .day-card .dc-head .mins { color: var(--muted); font-weight: 500; font-size: 12.5px; }
-.day-card.today-card { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); }
+.day-card.today-card { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .day-card.today-card .dc-head .dname::after {
   content: "today"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
-  color: var(--amber); margin-left: 8px;
+  color: var(--accent); margin-left: 8px;
 }
 .day-card .row { min-height: 50px; padding-top: 6px; padding-bottom: 6px; }
 .day-card .row .check { width: 23px; height: 23px; }
@@ -257,7 +307,7 @@ main { padding: 4px 16px 24px; max-width: 560px; margin: 0 auto; }
 }
 .tab svg { width: 23px; height: 23px; }
 .tab.active { color: var(--pc-active, var(--ink)); }
-.tab.active svg { color: var(--amber); }
+.tab.active svg { color: var(--accent); }
 
 /* ---------- sheets & overlays ---------- */
 .scrim {
@@ -329,7 +379,7 @@ main { padding: 4px 16px 24px; max-width: 560px; margin: 0 auto; }
 .chore-row .arrow { color: var(--muted); }
 .loadbars { display: flex; gap: 6px; align-items: flex-end; height: 88px; padding: 18px 14px 6px; }
 .loadbars .lb { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.loadbars .lb .bar { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--amber) 55%, var(--soft)); }
+.loadbars .lb .bar { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--accent) 55%, var(--soft)); }
 .loadbars .lb .lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; }
 .loadbars .lb .val { font-size: 10px; color: var(--muted); }
 .load-note { padding: 0 14px 12px; color: var(--muted); font-size: 13px; }
