@@ -1,0 +1,27 @@
+{
+  "_comment": "The tuned plan for this house — see HOUSE.md for the walkthrough it came from. Cap: ~30 min/person/day (weekdays land ~25 each, weekends ~32). Carpet-heavy house + Bernedoodle → vacuuming is split into three zones. Laundry is deliberately two alternating slots so each person does one a week. Dishwasher is down, so the kitchen reset is a hand-wash job for now. day: 0=Mon … 6=Sun.",
+  "chores": [
+    { "name": "Kitchen reset — dishes, counters, sink", "room": "Kitchen", "minutes": 15, "freq": "daily", "assign": "alt", "altOffset": 0 },
+    { "name": "Evening tidy-up — toys, couch, surfaces", "room": "Whole house", "minutes": 10, "freq": "daily", "assign": "alt", "altOffset": 1 },
+
+    { "name": "Vacuum basement — family room + office", "room": "Basement", "minutes": 20, "freq": 1, "day": 0, "assign": "alt", "altOffset": 0 },
+    { "name": "Clean main bathroom", "room": "Upstairs", "minutes": 20, "freq": 1, "day": 1, "assign": "alt", "altOffset": 1 },
+    { "name": "Laundry — midweek load", "room": "Laundry", "minutes": 25, "freq": 1, "day": 2, "assign": "alt", "altOffset": 0 },
+    { "name": "Bins to the curb", "room": "Outside", "minutes": 5, "freq": 1, "day": 3, "assign": "alt", "altOffset": 1 },
+    { "name": "Vacuum upstairs — bedrooms + hall", "room": "Upstairs", "minutes": 15, "freq": 1, "day": 3, "assign": "alt", "altOffset": 0 },
+    { "name": "Mop kitchen, dining & living", "room": "Main level", "minutes": 15, "freq": 1, "day": 4, "assign": "alt", "altOffset": 1 },
+    { "name": "Water the plants", "room": "Living room", "minutes": 5, "freq": 1, "day": 4, "assign": "alt", "altOffset": 0 },
+    { "name": "Laundry — weekend load", "room": "Laundry", "minutes": 25, "freq": 1, "day": 5, "assign": "alt", "altOffset": 1 },
+    { "name": "Vacuum main level — rugs + entry", "room": "Main level", "minutes": 15, "freq": 1, "day": 5, "assign": "alt", "altOffset": 0 },
+    { "name": "Change bed sheets", "room": "Bedrooms", "minutes": 15, "freq": 1, "day": 6, "assign": "alt", "altOffset": 0 },
+    { "name": "Backyard poop patrol", "room": "Backyard", "minutes": 10, "freq": 1, "day": 6, "assign": "alt", "altOffset": 1 },
+
+    { "name": "Sweep porch & entry", "room": "Outside", "minutes": 10, "freq": 2, "day": 3, "assign": "alt", "altOffset": 1, "anchor": 0 },
+    { "name": "Wipe appliances & microwave", "room": "Kitchen", "minutes": 10, "freq": 2, "day": 4, "assign": "alt", "altOffset": 0, "anchor": 1 },
+    { "name": "Fridge cleanout", "room": "Kitchen", "minutes": 10, "freq": 2, "day": 6, "assign": "alt", "altOffset": 0, "anchor": 0 },
+    { "name": "Clean office bathroom", "room": "Basement", "minutes": 15, "freq": 2, "day": 6, "assign": "alt", "altOffset": 1, "anchor": 1 },
+
+    { "name": "Baseboards & door frames", "room": "Whole house", "minutes": 20, "freq": 4, "day": 0, "assign": "alt", "altOffset": 0, "anchor": 1 },
+    { "name": "Windows — inside glass", "room": "Whole house", "minutes": 20, "freq": 4, "day": 1, "assign": "alt", "altOffset": 1, "anchor": 3 }
+  ]
+}

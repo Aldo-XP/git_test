@@ -16,8 +16,9 @@ of upstairs and the whole basement.
 - **Kitchen** — glass-top induction stove, fridge, sink, a couple of
   pantries. Dishwasher is down right now (fix incoming) — hand-wash until
   then.
-- **Dining room** — off the kitchen. Round rug with the table on it, the
-  **dog-food station** in a corner (on a box), and a wine bar.
+- **Dining room** — off the kitchen. Composite-wood floor with an oval rug
+  under the table, the **dog-food station** in a corner (on a box), and a
+  wine bar.
 - **Living room** — open feel. Two chairs, an area rug over the laminate,
   **plants everywhere**, a keyboard and odds and ends.
 - **Entry** — old mirror on the way out to the pathway, a closet full of
@@ -40,21 +41,26 @@ of upstairs and the whole basement.
 - **Office** — to the right of the family room. Has its own bathroom:
   stand-up shower, toilet, sink.
 
+## Outside
+
+- **Big backyard**, no grass, with a small porch. Bare-minimum upkeep —
+  the standing outdoor job is **dog poop patrol**, plus an occasional
+  porch/entry sweep.
+
 ## Live-in notes (what tunes the chore plan)
 
-- There's a **dog** — food station in the dining room.
+- The dog is a **Bernedoodle** — not a big shedder. Walks and feeding stay
+  off the chore plan on purpose; only **poop cleanup** is tracked.
+- **Laundry is deliberately split** — she's historically done most of it
+  during the day; the plan gives each person one laundry day a week.
+- **Bins out Thursday night.**
+- No pinned always-one-person chores — everything alternates.
+- **Cap: ~30 minutes per person per day, tops.** Nobody does an hour.
 - The family room takes the heaviest daily use; kitchen/dining next.
 - Living-room plants need regular watering.
 - Two bathrooms total: the upstairs main bath and the basement office bath.
 - Dishwasher out of order → kitchen reset is a hand-wash job for now.
 
-## Still to capture (finish the walkthrough)
-
-- **Outside** — porch, yard, garage, driveway
-- **Laundry** — where the washer/dryer live, and the flow
-- Dining room floor — laminate like the rest of the main level, or carpet?
-- **Trash & recycling pickup day** (so "bins out" lands the night before)
-- The dog — shedding level, who feeds and walks
-- Chores that are always-one-person, bad chore days (long work days, gym
-  nights), and the minutes-per-day that feels right (default plan aims
-  ~25–30 min each)
+The tuned plan lives in [`chores.house.json`](chores.house.json) (imported
+2026-08-29). To re-tune later: tweak that file, paste into gear → Import
+chores.
