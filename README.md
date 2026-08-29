@@ -56,12 +56,13 @@ first run from `seed.json`). Change the port with `PORT=5000 node server.js`.
 ### Optional: HTTPS (nicer app install + works offline-ish)
 
 ```bash
-tailscale serve --bg 4747
+tailscale serve --bg --https=8443 4747
 ```
 
-Then use the `https://mac-mini.<tailnet>.ts.net` address instead. HTTPS lets
+Then use `https://<mac-mini-name>.<tailnet>.ts.net:8443` instead. HTTPS lets
 the service worker cache the app shell, so the app still opens (with the last
-data it saw) when the VPN toggle is off.
+data it saw) when the VPN toggle is off. (Port 8443 keeps it clear of anything
+already served on 443 — undo with `tailscale serve --https=8443 off`.)
 
 ## Your data
 
