@@ -86,14 +86,16 @@ function render() {
   const main = $('#main');
 
   const me = person(meId());
-  $('#me-chip').style.cssText = pcVar(me.id);
+  const ready = S.data.settings.namesSet && (S.me === 'p1' || S.me === 'p2');
+  $('#me-chip').style.cssText = pcVar(me.id) + (ready ? '' : ';visibility:hidden');
   $('#me-name').textContent = me.name || '';
 
   $$('#tabbar .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
 
   if (!S.data.settings.namesSet) { if (!$('#ob-names')) renderOnboarding('names'); main.innerHTML = ''; return; }
   if (S.me !== 'p1' && S.me !== 'p2') { if (!$('#overlay [data-pick]')) renderOnboarding('pick'); main.innerHTML = ''; return; }
-  if (!$('#overlay .fullpage.settings')) $('#overlay').innerHTML = '';
+  // clear leftover onboarding — but never an open settings page or sheet (a background refresh must not eat what you're typing)
+  if (!$('#overlay .fullpage.settings') && !$('#overlay .scrim')) $('#overlay').innerHTML = '';
 
   if (S.tab === 'today') main.innerHTML = viewToday();
   else if (S.tab === 'week') main.innerHTML = viewWeek();
@@ -137,7 +139,7 @@ function choreRow(i, compact) {
   if (i.swapped) chips.push(`<span class="chip">swapped</span>`);
   if (i.moved && !compact) chips.push(`<span class="chip">moved</span>`);
   if (i.skipped) chips.push(`<span class="chip">skipped</span>`);
-  const meta = [i.room, `${i.minutes} min`, compact ? esc(p.name) : null].filter(Boolean).join(' · ');
+  const meta = [i.room, `${i.minutes} min`, compact ? p.name : null].filter(Boolean).join(' · ');
   return `
     <div class="row ${i.done ? 'done' : ''} ${i.skipped ? 'skipped' : ''}" data-key="${esc(i.key)}" style="${pcVar(i.personId)}">
       <span class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span>
@@ -323,7 +325,7 @@ function choreSheet(key) {
   const touched = i.moved || i.swapped || i.skipped;
   openSheet(`
     <h3>${esc(i.name)}</h3>
-    <p class="sub">${esc([i.room, `${i.minutes} min`, `${esc(p.name)} · ${DAYS[i.day]}`].filter(Boolean).join(' · '))}</p>
+    <p class="sub">${esc([i.room, `${i.minutes} min`, `${p.name} · ${DAYS[i.day]}`].filter(Boolean).join(' · '))}</p>
     <button class="sheet-item" data-sa="swap"><span class="ico">⇄</span>Hand to ${esc(other.name)}</button>
     ${i.freq === 'daily' ? '' : `<button class="sheet-item" data-sa="move"><span class="ico">→</span>Move to another day</button>`}
     <button class="sheet-item" data-sa="skip"><span class="ico">✕</span>${i.skipped ? 'Unskip' : i.freq === 'daily' ? 'Skip today' : 'Skip this week'}</button>
@@ -475,7 +477,7 @@ function openSettings() {
               <button class="chore-row ${c.active === false ? 'paused' : ''}" data-chore="${esc(c.id)}">
                 <div class="cr-main">
                   <div class="cr-name">${esc(c.name)}${c.active === false ? ' <span class="mut">(paused)</span>' : ''}</div>
-                  <div class="cr-meta">${esc([c.room, `${c.minutes} min`, freqLabel(c), c.assign === 'alt' ? `${esc(p1.name)} ⇄ ${esc(p2.name)}` : `always ${esc(person(c.assign).name)}`].filter(Boolean).join(' · '))}</div>
+                  <div class="cr-meta">${esc([c.room, `${c.minutes} min`, freqLabel(c), c.assign === 'alt' ? `${p1.name} ⇄ ${p2.name}` : `always ${person(c.assign).name}`].filter(Boolean).join(' · '))}</div>
                 </div>
                 <span class="arrow">›</span>
               </button>`).join('');

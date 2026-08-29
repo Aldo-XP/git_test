@@ -115,7 +115,13 @@ function save() {
   db.rev++;
   snapshot(null); // first write of the day becomes the daily backup
   pruneOverrides();
+  pruneLog();
   persist();
+}
+
+function pruneLog() {
+  const cutoff = addDays(todayStr(), -400); // keep a year-and-change of chore history
+  db.log = db.log.filter((l) => l.date >= cutoff);
 }
 
 function pruneOverrides() {

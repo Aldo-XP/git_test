@@ -16,8 +16,10 @@ PLIST="$HOME/Library/LaunchAgents/com.hearth.app.plist"
 sed -e "s|__NODE__|$NODE_BIN|g" -e "s|__DIR__|$APP_DIR|g" \
   "$APP_DIR/deploy/com.hearth.app.plist" > "$PLIST"
 
-launchctl unload "$PLIST" 2>/dev/null || true
-launchctl load "$PLIST"
+UID_N="$(id -u)"
+launchctl bootout "gui/$UID_N/com.hearth.app" 2>/dev/null || true
+launchctl bootstrap "gui/$UID_N" "$PLIST" 2>/dev/null || launchctl load "$PLIST"
+launchctl kickstart "gui/$UID_N/com.hearth.app" 2>/dev/null || true
 
 echo ""
 echo "✅ Hearth is running and will auto-start at login → http://localhost:4747"
