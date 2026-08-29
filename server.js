@@ -14,7 +14,75 @@ const DATA_DIR = path.join(ROOT, 'data');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const SEED_PATH = path.join(ROOT, 'seed.json');
+const KEY_PATH = path.join(DATA_DIR, 'key.txt');
 const MAX_BACKUPS = 30;
+
+/* ---------------- access key (the invite link IS the password) ----------------
+   Requests are allowed from: the machine itself, tailnet visitors (Tailscale
+   serve injects an identity header), or anyone presenting the key — via
+   ?key=… once (a long-lived cookie takes over) or the cookie itself.
+   Rotate by deleting data/key.txt and restarting. */
+
+let APP_KEY = '';
+
+function loadKey() {
+  try { APP_KEY = fs.readFileSync(KEY_PATH, 'utf8').trim(); } catch (_) {}
+  if (!APP_KEY) {
+    APP_KEY = crypto.randomBytes(9).toString('base64url');
+    fs.writeFileSync(KEY_PATH, APP_KEY + '\n');
+  }
+}
+
+function safeEq(a, b) {
+  const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+
+function cookieVal(req, name) {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return null;
+}
+
+function authorized(req, url, res) {
+  const ra = req.socket.remoteAddress || '';
+  const loopback = ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1';
+  if (loopback && !req.headers['x-forwarded-for']) return true; // the mini itself
+  if (loopback && req.headers['tailscale-user-login']) return true; // tailnet visitor via serve
+  const qk = url.searchParams.get('key');
+  const supplied = qk || cookieVal(req, 'hearthkey');
+  if (supplied && safeEq(supplied, APP_KEY)) {
+    if (qk) {
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.setHeader('Set-Cookie', `hearthkey=${APP_KEY}; Path=/; Max-Age=157680000; SameSite=Lax; HttpOnly${secure}`);
+    }
+    return true;
+  }
+  return false;
+}
+
+/* a wrong or missing key costs a strike; 30 strikes in a minute = a timeout */
+const strikes = new Map(); // ip -> { n, t }
+function strikeState(ip) {
+  const e = strikes.get(ip);
+  if (e && Date.now() - e.t > 60000) { strikes.delete(ip); return null; }
+  return e || null;
+}
+function addStrike(ip) {
+  if (strikes.size > 2000) strikes.clear();
+  const e = strikeState(ip) || { n: 0, t: Date.now() };
+  e.n++;
+  strikes.set(ip, e);
+}
+
+const PRIVATE_PAGE = Buffer.from(
+  '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<title>Hearth</title><body style="font-family:system-ui;background:#f6f1e7;color:#2e2620;display:grid;place-items:center;min-height:100vh;margin:0">' +
+  '<div style="text-align:center;padding:24px"><div style="font-size:40px">🔥</div><h2 style="margin:10px 0 4px">This hearth is private</h2>' +
+  '<p style="color:#7a6e5f;margin:0">Ask for the invite link.</p></div>'
+);
 
 /* ---------------- dates (all math on YYYY-MM-DD strings, timezone-safe) ---------------- */
 
@@ -419,7 +487,19 @@ function serveStatic(res, urlPath) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const route = `${req.method} ${url.pathname}`;
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   try {
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+    const st = strikeState(ip);
+    if (st && st.n >= 30) return sendJson(res, 429, { error: 'Too many tries — take a breath' });
+    if (!authorized(req, url, res)) {
+      addStrike(ip);
+      if (url.pathname.startsWith('/api/')) return sendJson(res, 401, { error: 'This hearth is private' });
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': PRIVATE_PAGE.length });
+      return res.end(PRIVATE_PAGE);
+    }
     if (route === 'GET /api/state') return sendJson(res, 200, statePayload(url.searchParams.get('week')));
     if (route === 'GET /api/ping') return sendJson(res, 200, { ok: true, rev: db.rev });
     if (route === 'GET /api/export') {
@@ -446,7 +526,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 loadDb();
+loadKey();
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Hearth is warm and listening on http://0.0.0.0:${PORT}`);
   console.log(`Data lives in ${DB_PATH}`);
+  console.log(`Invite key (append as ?key=…): ${APP_KEY}`);
 });

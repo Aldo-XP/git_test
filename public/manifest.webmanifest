@@ -3,7 +3,6 @@
   "name": "Hearth",
   "short_name": "Hearth",
   "description": "A tiny home chore app for two",
-  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f6f1e7",
