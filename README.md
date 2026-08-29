@@ -64,6 +64,29 @@ the service worker cache the app shell, so the app still opens (with the last
 data it saw) when the VPN toggle is off. (Port 8443 keeps it clear of anything
 already served on 443 — undo with `tailscale serve --https=8443 off`.)
 
+### Optional: no Tailscale on the phones (Funnel + invite link)
+
+```bash
+tailscale funnel --bg --https=8443 http://127.0.0.1:4747
+```
+
+This publishes the same URL to the open internet, so the app is protected by
+an **invite key**: the server generates one into `data/key.txt` on first run
+(it's printed in `data/hearth.log`). Share the app as
+
+```
+https://<mac-mini-name>.<tailnet>.ts.net:8443/?key=<the-key>
+```
+
+The first visit sets a long-lived cookie, so the plain URL works from then on
+— but **install (Add to Home Screen) from the keyed link**, especially on
+iPhone, so the installed app carries the key with it. Without the key,
+visitors get a 401 "this hearth is private" page on every route; guesses are
+throttled. Tailnet devices are trusted automatically and never need the key.
+Rotate it: delete `data/key.txt`, restart Hearth, send a fresh link. Go back
+to private: `tailscale funnel --https=8443 off` then re-run the serve command
+above.
+
 ## Your data
 
 - Everything is one file: `data/db.json`.
