@@ -494,11 +494,24 @@ const server = http.createServer(async (req, res) => {
     const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
     const st = strikeState(ip);
     if (st && st.n >= 30) return sendJson(res, 429, { error: 'Too many tries — take a breath' });
-    if (!authorized(req, url, res)) {
+    const authed = authorized(req, url, res);
+    // manifest + icons stay public: browsers fetch them without cookies, and
+    // Chrome refuses to install the app if they 401. They hold no data.
+    const publicAsset = req.method === 'GET' && (url.pathname === '/manifest.webmanifest' || url.pathname.startsWith('/icons/'));
+    if (!authed && !publicAsset) {
       addStrike(ip);
       if (url.pathname.startsWith('/api/')) return sendJson(res, 401, { error: 'This hearth is private' });
       res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': PRIVATE_PAGE.length });
       return res.end(PRIVATE_PAGE);
+    }
+    if (route === 'GET /manifest.webmanifest') {
+      // installed apps must be able to authenticate themselves (iPhone installs
+      // get their own cookie jar), so authenticated fetches see a keyed start_url
+      const man = JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.webmanifest'), 'utf8'));
+      man.start_url = authed ? '/?key=' + APP_KEY : '/';
+      const buf = Buffer.from(JSON.stringify(man));
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache', 'Content-Length': buf.length });
+      return res.end(buf);
     }
     if (route === 'GET /api/state') return sendJson(res, 200, statePayload(url.searchParams.get('week')));
     if (route === 'GET /api/ping') return sendJson(res, 200, { ok: true, rev: db.rev });
