@@ -254,6 +254,18 @@ function ageBit(t) {
   return '';
 }
 
+function fmtStamp(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+function onChip(t) {
+  if (!t.startedAt) return '';
+  const days = daysAgo(t.startedAt);
+  const since = days === 0 ? 'today' : days === 1 ? '1 day' : `${days} days`;
+  return `<span class="chip on" style="${pcVar(t.startedBy)}"><span class="dot"></span>${esc(person(t.startedBy).name)} on it · ${since}</span>`;
+}
+
 function viewBoard() {
   const today = localToday();
   const month = today.slice(0, 7);
@@ -265,6 +277,8 @@ function viewBoard() {
   const choresThisMonth = S.data.log.filter((l) => l.date.slice(0, 7) === month).length;
 
   const sorted = open.slice().sort((a, b) => {
+    const as = a.startedAt ? 0 : 1, bs = b.startedAt ? 0 : 1; // whatever someone is on comes first
+    if (as !== bs) return as - bs;
     const ad = a.due || '9999', bd = b.due || '9999';
     if (ad !== bd) return ad.localeCompare(bd);
     return a.createdAt.localeCompare(b.createdAt);
@@ -282,10 +296,12 @@ function viewBoard() {
       const by = person(t.createdBy);
       const days = daysAgo(t.createdAt);
       const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-      return `<div class="card task-card" data-task="${esc(t.id)}" style="${pcVar(t.createdBy)}">
+      const nUpd = (t.updates || []).length;
+      return `<div class="card task-card${t.startedAt ? ' on' : ''}" data-task="${esc(t.id)}" style="${pcVar(t.createdBy)}">
         <div class="task-main">
           <div class="task-title">${esc(t.title)}</div>
-          <div class="task-meta"><span class="dot"></span>${esc(by.name)} · ${when}${t.notes ? ' · 📝' : ''} ${dueChip(t)}${ageBit(t)}</div>
+          ${t.startedAt ? `<div class="task-meta">${onChip(t)}</div>` : ''}
+          <div class="task-meta"><span class="dot"></span>${esc(by.name)} · ${when}${t.notes ? ' · 📝' : ''}${nUpd ? ` · 💬 ${nUpd}` : ''} ${dueChip(t)}${ageBit(t)}</div>
         </div>
         <button class="task-check" data-done="${esc(t.id)}" aria-label="Mark done">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--muted)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg>
@@ -304,7 +320,7 @@ function viewBoard() {
         const by = person(t.doneBy);
         return `<div class="hist-row" style="${pcVar(t.doneBy)}">
           <span class="dot"></span>
-          <span class="t"><s>${esc(t.title)}</s><span class="meta">by ${esc(by.name)} · ${fmtDate(t.doneAt.slice(0, 10))}</span></span>
+          <span class="t" data-open-task="${esc(t.id)}"><s>${esc(t.title)}</s><span class="meta">by ${esc(by.name)} · ${fmtDate(t.doneAt.slice(0, 10))}</span></span>
           <button class="undo" data-reopen="${esc(t.id)}" aria-label="Reopen" title="Put it back">↺</button>
         </div>`;
       }).join('')}</div>`;
@@ -393,8 +409,40 @@ function daySheet(i) {
 function taskSheet(id) {
   const t = S.data.tasks.find((t) => t.id === id);
   if (!t) return;
+  const me = meId();
+  const done = !!t.doneAt;
+  const on = !done && !!t.startedAt;
+  const updates = (t.updates || []).slice().sort((a, b) => b.ts.localeCompare(a.ts));
+  let status, action;
+  if (done) {
+    status = `Done by ${esc(person(t.doneBy).name)} · ${fmtDate(t.doneAt.slice(0, 10))}`;
+    action = `<button class="btn ghost" data-ts="reopen">Put it back on the board</button>`;
+  } else if (on) {
+    status = `${onChip(t)} since ${fmtDate(t.startedAt.slice(0, 10))}`;
+    action = t.startedBy === me
+      ? `<button class="btn ghost" data-ts="stop">I'm off it for now</button>`
+      : `<button class="btn" data-ts="start">Take over from ${esc(person(t.startedBy).name)}</button>`;
+  } else {
+    status = `Not started · added by ${esc(person(t.createdBy).name)} ${fmtDate(t.createdAt.slice(0, 10))}`;
+    action = `<button class="btn" data-ts="start">I'm on it</button>`;
+  }
   openSheet(`
-    <h3>Edit to-do</h3>
+    <h3>${esc(t.title)}</h3>
+    <p class="sub">${status}</p>
+    ${action}
+    <div class="field" style="margin-top:16px"><label>Updates &amp; lessons learned</label>
+      <div class="upd-new">
+        <textarea id="ts-upd" rows="2" placeholder="What happened, what you learned, what's next…"></textarea>
+        <button class="btn ghost small" data-ts="note">Add update</button>
+      </div>
+      ${updates.length
+        ? `<div class="upd-list">${updates.map((u) => `<div class="upd" style="${pcVar(u.by)}">
+              <div class="upd-head"><span class="dot"></span>${esc(person(u.by).name)} · ${esc(fmtStamp(u.ts))}<button class="upd-del" data-unnote="${esc(u.id)}" aria-label="Delete update">✕</button></div>
+              <div class="upd-text">${esc(u.text)}</div>
+            </div>`).join('')}</div>`
+        : `<p class="mut upd-empty">Nothing logged yet. The big ones deserve a running log.</p>`}
+    </div>
+    <div class="divider"></div>
     <div class="field"><label>What</label><input id="ts-title" value="${esc(t.title)}" maxlength="120"></div>
     <div class="field"><label>Notes</label><textarea id="ts-notes" rows="3" placeholder="Details, part numbers, links…">${esc(t.notes || '')}</textarea></div>
     <div class="field"><label>Due date (optional)</label><input id="ts-due" type="date" value="${t.due || ''}"></div>
@@ -402,9 +450,16 @@ function taskSheet(id) {
     <button class="btn danger-ghost" data-ts="delete">Delete</button>
   `, (sheet) => {
     sheet.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-unnote]');
+      if (del) {
+        if (!confirm('Delete this update?')) return;
+        act(() => api('/api/tasks', { op: 'unnote', id, noteId: del.dataset.unnote })).then(() => taskSheet(id));
+        return;
+      }
       const btn = e.target.closest('[data-ts]');
       if (!btn) return;
-      if (btn.dataset.ts === 'save') {
+      const ts = btn.dataset.ts;
+      if (ts === 'save') {
         const body = {
           op: 'update', id,
           title: $('#ts-title', sheet).value,
@@ -413,10 +468,23 @@ function taskSheet(id) {
         };
         closeSheet();
         act(() => api('/api/tasks', body)).then(() => toast('Saved'));
-      } else if (btn.dataset.ts === 'delete') {
+      } else if (ts === 'delete') {
         if (!confirm('Delete this to-do? (Completing it keeps it in history instead.)')) return;
         closeSheet();
         act(() => api('/api/tasks', { op: 'delete', id }));
+      } else if (ts === 'start' || ts === 'stop') {
+        act(() => api('/api/tasks', { op: ts, id, by: me })).then(() => { toast(ts === 'start' ? 'On it 🔨' : 'Off it — no guilt'); taskSheet(id); });
+      } else if (ts === 'reopen') {
+        closeSheet();
+        act(() => api('/api/tasks', { op: 'reopen', id })).then(() => toast('Back on the board'));
+      } else if (ts === 'note') {
+        const ta = $('#ts-upd', sheet);
+        const text = ta.value.trim();
+        if (!text) { ta.focus(); return; }
+        btn.disabled = true;
+        act(() => api('/api/tasks', { op: 'note', id, text, by: me }))
+          .then(() => { toast('Logged'); taskSheet(id); })
+          .catch(() => { btn.disabled = false; });
       }
     });
   });
@@ -773,6 +841,9 @@ $('#main').addEventListener('click', (e) => {
 
   if (e.target.closest('[data-hist]')) { S.histOpen = !S.histOpen; render(); return; }
   if (e.target.closest('[data-showall]')) { S.histAll = true; render(); return; }
+
+  const openTask = e.target.closest('[data-open-task]');
+  if (openTask) { taskSheet(openTask.dataset.openTask); return; }
 
   const card = e.target.closest('.task-card[data-task]');
   if (card) taskSheet(card.dataset.task);

@@ -1,5 +1,5 @@
 /* Hearth service worker — network-first, cached shell as fallback (for when the VPN is off). */
-const CACHE = 'hearth-v3';
+const CACHE = 'hearth-v4';
 const SHELL = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-180.png'];
 
 self.addEventListener('install', (e) => {

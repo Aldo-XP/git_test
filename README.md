@@ -12,7 +12,10 @@ house needs.
 - **Board** — shared to-dos ("caulk the window", "renew the registration").
   Tags who added it, shows how long it's been sitting (30+ days turns amber,
   60+ red), optional due dates, who knocked it out, and a done history with
-  monthly counts.
+  monthly counts. Tap an item to say **I'm on it** (it floats to the top,
+  showing who's on it and for how long) and to keep a running log of
+  **updates & lessons learned** — the log stays readable from the Done list,
+  so the big projects (the sauna, the yard) remember what you figured out.
 - **Settings** (gear) — names, the chore list, a per-day load preview,
   backups, and JSON import for a whole new chore plan.
 
@@ -86,6 +89,22 @@ throttled. Tailnet devices are trusted automatically and never need the key.
 Rotate it: delete `data/key.txt`, restart Hearth, send a fresh link. Go back
 to private: `tailscale funnel --https=8443 off` then re-run the serve command
 above.
+
+## Scripts and Claude
+
+Everything the app does goes through two JSON endpoints, so a script (or Claude,
+via the `/hearth` skill on the PC) can read and act on the board:
+
+- `GET /api/state` — people, chores, this week's plan, the chore log, and `tasks`
+  (each with `startedBy`/`startedAt` for "on it", `doneBy`/`doneAt`, and
+  `updates[]` of `{id, ts, by, text}`).
+- `POST /api/tasks` with `{op, ...}` — `add` (`title`, `notes`, `due`, `by`),
+  `update` (`id`, `title`/`notes`/`due`), `start` / `stop` (`id`, `by`),
+  `note` (`id`, `text`, `by`) / `unnote` (`id`, `noteId`), `done` / `reopen`
+  (`id`, `by`), `delete` (`id`). Every call returns the fresh state.
+
+From outside the tailnet, send the invite key as a cookie (`Cookie: hearthkey=…`)
+rather than in the URL. `by` is `p1` or `p2`.
 
 ## Your data
 

@@ -127,12 +127,23 @@ function readSeedChores() {
   }
 }
 
+/* to-dos from before "on it" and the updates log get the fields on load, so
+   the client (and scripts) can rely on them being there */
+function normalizeTasks() {
+  for (const t of db.tasks || []) {
+    if (t.startedBy === undefined) t.startedBy = null;
+    if (t.startedAt === undefined) t.startedAt = null;
+    if (!Array.isArray(t.updates)) t.updates = [];
+  }
+}
+
 function loadDb() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   if (fs.existsSync(DB_PATH)) {
     try {
       db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
       if (!db || !Array.isArray(db.people)) throw new Error('bad shape');
+      normalizeTasks();
       return;
     } catch (e) {
       console.error('db.json unreadable (' + e.message + '), trying latest backup…');
@@ -141,6 +152,7 @@ function loadDb() {
       for (let i = backups.length - 1; i >= 0; i--) {
         try {
           db = JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, backups[i]), 'utf8'));
+          normalizeTasks();
           console.error('Restored from backup ' + backups[i]);
           persist();
           return;
@@ -387,11 +399,35 @@ const api = {
         createdAt: new Date().toISOString(),
         doneBy: null,
         doneAt: null,
+        startedBy: null,   // "on it": who picked it up, and when
+        startedAt: null,
+        updates: [],       // running log: { id, ts, by, text } — progress notes, lessons learned
       });
     } else if (op === 'done') {
       const t = find();
       t.doneBy = personIds().includes(body.by) ? body.by : 'p1';
       t.doneAt = new Date().toISOString();
+      t.startedBy = null;
+      t.startedAt = null;
+    } else if (op === 'start') {
+      const t = find();
+      if (t.doneAt) throw httpError(400, 'Already done — put it back on the board first');
+      t.startedBy = personIds().includes(body.by) ? body.by : 'p1';
+      t.startedAt = new Date().toISOString();
+    } else if (op === 'stop') {
+      const t = find();
+      t.startedBy = null;
+      t.startedAt = null;
+    } else if (op === 'note') {
+      const t = find();
+      const text = String(body.text || '').trim().slice(0, 1500);
+      if (!text) throw httpError(400, 'An update needs some text');
+      if (!Array.isArray(t.updates)) t.updates = [];
+      t.updates.push({ id: crypto.randomUUID(), ts: new Date().toISOString(), by: personIds().includes(body.by) ? body.by : 'p1', text });
+      if (t.updates.length > 300) t.updates = t.updates.slice(-300);
+    } else if (op === 'unnote') {
+      const t = find();
+      t.updates = (t.updates || []).filter((u) => u.id !== body.noteId);
     } else if (op === 'reopen') {
       const t = find();
       t.doneBy = null;
