@@ -38,13 +38,17 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -59,7 +63,7 @@ import java.time.format.TextStyle as DayNameStyle
 object Ui {
     /** Bumped whenever the stored list changes, so the widget re-reads it. */
     val tick = MutableStateFlow(0L)
-    /** The row that's showing Done / Cancel. */
+    /** The chore whose check / cancel screen is up. */
     val selected = MutableStateFlow<String?>(null)
     /** Looking back at a finished list (to undo something). */
     val peek = MutableStateFlow(false)
@@ -125,6 +129,16 @@ class ChoresWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 // ---------------------------------------------------------------- layout
+//
+//  the list                               a chore tapped
+//  +-----------------------+---+          +-----------+-----------+
+//  | Saturday              | H |          |           |           |
+//  | ( ) Kitchen reset     | E |          |     ✓     |     ✗     |
+//  | ( ) Laundry           | A |          |           |           |
+//  | (✓) Sweep porch       | R |          +-----------+-----------+
+//  |                       | T |
+//  |                       | H |
+//  +-----------------------+---+
 
 @Composable
 private fun isWide() = LocalSize.current.width >= 250.dp
@@ -132,17 +146,48 @@ private fun isWide() = LocalSize.current.width >= 250.dp
 @Composable
 private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
     val c = GlanceTheme.colors
-    val day = v.day
-    Column(
+    val picked = v.day?.chores?.firstOrNull { it.key == selected }
+    Row(
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
             .cornerRadius(22.dp)
-            .background(c.widgetBackground)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(c.widgetBackground),
     ) {
-        Header(v)
-        Spacer(GlanceModifier.height(2.dp))
+        if (picked != null) {
+            CheckOrCancel(picked)
+        } else {
+            ListSide(v, peek)
+            Line()
+            HearthStrip(v.baseUrl)
+        }
+    }
+}
+
+/** The full-height line between the two sides. */
+@Composable
+private fun Line() {
+    Box(modifier = GlanceModifier.width(1.5.dp).fillMaxHeight().background(GlanceTheme.colors.outline)) {}
+}
+
+/** The day's name, then the chores (or a word about them). Tap the day's name to refresh. */
+@Composable
+private fun RowScope.ListSide(v: WidgetView, peek: Boolean) {
+    val c = GlanceTheme.colors
+    val day = v.day
+    Column(
+        modifier = GlanceModifier
+            .defaultWeight()
+            .fillMaxHeight()
+            .padding(start = 14.dp, top = 12.dp, end = 10.dp, bottom = 8.dp),
+    ) {
+        Text(
+            dayName(day),
+            modifier = GlanceModifier.fillMaxWidth().clickable(actionRunCallback<RefreshAction>()),
+            style = TextStyle(color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
+        Spacer(GlanceModifier.height(6.dp))
         Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
             when {
                 !v.ready -> Message(
@@ -161,13 +206,13 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
                     action = null,
                     emoji = "☕",
                 )
+                // everything checked off: just this, until the new list. Tap it to look back (and undo).
                 day.allDone && !peek -> Message(
-                    title = "Done for the day",
-                    sub = "New list at 4 AM",
-                    action = actionRunCallback<PeekAction>(actionParametersOf(ShowParam to true)),
-                    emoji = "🔥",
+                    title = "You've done your part",
+                    sub = null,
+                    action = actionRunCallback<PeekAction>(),
                 )
-                else -> ChoreList(day, selected, finished = day.allDone)
+                else -> ChoreList(day)
             }
         }
         if (day != null && v.error != null) {
@@ -180,117 +225,29 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
     }
 }
 
+/** H-E-A-R-T-H down the right edge. Tap it for the full app. */
 @Composable
-private fun Header(v: WidgetView) {
+private fun HearthStrip(baseUrl: String) {
     val c = GlanceTheme.colors
-    val day = v.day
-    val title = day?.let {
-        runCatching { LocalDate.parse(it.date).dayOfWeek.getDisplayName(DayNameStyle.FULL, Locale.getDefault()) }.getOrNull()
-    } ?: "Today"
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            modifier = GlanceModifier.defaultWeight().clickable(openHearth(v.baseUrl)),
-            style = TextStyle(color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        if (day != null && day.chores.isNotEmpty()) {
-            Text(
-                "${day.doneCount}/${day.chores.size}",
-                style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp),
-            )
-        }
-        Box(
-            modifier = GlanceModifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
-                .clickable(actionRunCallback<RefreshAction>()),
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_refresh),
-                contentDescription = "Refresh",
-                modifier = GlanceModifier.size(16.dp),
-                colorFilter = ColorFilter.tint(c.onSurfaceVariant),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChoreList(day: Day, selected: String?, finished: Boolean) {
-    val wide = isWide()
-    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-        if (finished) item { FinishedBanner() }
-        items(day.chores, itemId = { it.key.hashCode().toLong() }) { chore ->
-            if (chore.key == selected) ConfirmRow(chore) else ChoreRow(chore, wide)
-        }
-    }
-}
-
-@Composable
-private fun ChoreRow(ch: Chore, wide: Boolean) {
-    val c = GlanceTheme.colors
-    val strike = if (ch.done) TextDecoration.LineThrough else TextDecoration.None
-    val grey = c.outline
-    Row(
+    Column(
         modifier = GlanceModifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clickable(actionRunCallback<SelectAction>(actionParametersOf(KeyParam to ch.key))),
-        verticalAlignment = Alignment.CenterVertically,
+            .width(30.dp)
+            .fillMaxHeight()
+            .padding(vertical = 10.dp)
+            .clickable(openHearth(baseUrl))
+            .semantics { contentDescription = "Open Hearth" },
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            provider = ImageProvider(if (ch.done) R.drawable.ic_done else R.drawable.ic_todo),
-            contentDescription = if (ch.done) "Done" else "Not done yet",
-            modifier = GlanceModifier.size(18.dp),
-            colorFilter = ColorFilter.tint(if (ch.done) grey else c.primary),
-        )
-        Spacer(GlanceModifier.width(8.dp))
-        Text(
-            if (wide) ch.name else ch.shortName,
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = if (ch.done) grey else c.onSurface, fontSize = 14.sp, textDecoration = strike),
-            maxLines = 2,
-        )
-        if (wide) {
-            Spacer(GlanceModifier.width(8.dp))
-            Text(
-                "${ch.minutes}m",
-                style = TextStyle(color = if (ch.done) grey else c.onSurfaceVariant, fontSize = 12.sp, textDecoration = strike),
-            )
-        }
-    }
-}
-
-/** The tapped row: its full name, then the two choices. */
-@Composable
-private fun ConfirmRow(ch: Chore) {
-    val c = GlanceTheme.colors
-    Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Column(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .cornerRadius(16.dp)
-                .background(c.secondaryContainer)
-                .padding(8.dp),
-        ) {
-            Text(
-                ch.name,
-                style = TextStyle(color = c.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                maxLines = 3,
-            )
-            Spacer(GlanceModifier.height(6.dp))
-            Row(modifier = GlanceModifier.fillMaxWidth()) {
-                Pill(
-                    label = if (ch.done) "Not done" else "Done",
-                    filled = true,
-                    action = actionRunCallback<ConfirmAction>(actionParametersOf(KeyParam to ch.key, DoneParam to !ch.done)),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                Pill(
-                    label = "Cancel",
-                    filled = false,
-                    action = actionRunCallback<CancelAction>(),
-                    modifier = GlanceModifier.defaultWeight(),
+        "HEARTH".forEach { letter ->
+            Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(
+                    letter.toString(),
+                    style = TextStyle(
+                        color = c.primary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    ),
                 )
             }
         }
@@ -298,47 +255,80 @@ private fun ConfirmRow(ch: Chore) {
 }
 
 @Composable
-private fun Pill(label: String, filled: Boolean, action: Action, modifier: GlanceModifier) {
+private fun ChoreList(day: Day) {
+    val wide = isWide()
+    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        items(day.chores, itemId = { it.key.hashCode().toLong() }) { chore -> ChoreRow(chore, wide) }
+    }
+}
+
+/** A big circle and the chore. Done ones are filled in, struck through and greyed out. */
+@Composable
+private fun ChoreRow(ch: Chore, wide: Boolean) {
     val c = GlanceTheme.colors
-    Box(
-        modifier = modifier
-            .cornerRadius(16.dp)
-            .background(if (filled) c.primary else c.surface)
-            .padding(vertical = 8.dp)
-            .clickable(action),
-        contentAlignment = Alignment.Center,
+    val grey = c.outline
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clickable(actionRunCallback<SelectAction>(actionParametersOf(KeyParam to ch.key))),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Image(
+            provider = ImageProvider(if (ch.done) R.drawable.ic_done else R.drawable.ic_todo),
+            contentDescription = if (ch.done) "Done" else "Not done yet",
+            modifier = GlanceModifier.size(22.dp),
+            colorFilter = ColorFilter.tint(if (ch.done) grey else c.primary),
+        )
+        Spacer(GlanceModifier.width(8.dp))
         Text(
-            label,
+            if (wide) ch.name else ch.shortName,
+            modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
-                color = if (filled) c.onPrimary else c.onSurface,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
+                color = if (ch.done) grey else c.onSurface,
+                fontSize = 14.sp,
+                textDecoration = if (ch.done) TextDecoration.LineThrough else TextDecoration.None,
             ),
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }
 
-/** Shown above a finished list you've opened back up; tap it to go back to "Done for the day". */
+/**
+ * A chore was tapped: the whole widget becomes two halves. Left checks it off (or, for one
+ * that's already done, takes it back), right backs out with nothing changed.
+ */
 @Composable
-private fun FinishedBanner() {
+private fun RowScope.CheckOrCancel(ch: Chore) {
     val c = GlanceTheme.colors
-    Row(
+    Box(
         modifier = GlanceModifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clickable(actionRunCallback<PeekAction>(actionParametersOf(ShowParam to false))),
-        verticalAlignment = Alignment.CenterVertically,
+            .defaultWeight()
+            .fillMaxHeight()
+            .clickable(actionRunCallback<ConfirmAction>(actionParametersOf(KeyParam to ch.key, DoneParam to !ch.done))),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            "🔥 All done",
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
+        Image(
+            provider = ImageProvider(if (ch.done) R.drawable.ic_undo else R.drawable.ic_check),
+            contentDescription = if (ch.done) "Not done after all: ${ch.name}" else "Done: ${ch.name}",
+            modifier = GlanceModifier.size(56.dp),
+            colorFilter = ColorFilter.tint(c.primary),
         )
-        Text("hide", style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp))
+    }
+    Line()
+    Box(
+        modifier = GlanceModifier
+            .defaultWeight()
+            .fillMaxHeight()
+            .clickable(actionRunCallback<CancelAction>()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_close),
+            contentDescription = "Cancel",
+            modifier = GlanceModifier.size(56.dp),
+            colorFilter = ColorFilter.tint(c.onSurfaceVariant),
+        )
     }
 }
 
@@ -356,7 +346,7 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
             title,
             style = TextStyle(
                 color = c.onSurface,
-                fontSize = if (emoji != null) 17.sp else 14.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             ),
@@ -368,6 +358,10 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
     }
 }
 
+private fun dayName(day: Day?): String = day?.let {
+    runCatching { LocalDate.parse(it.date).dayOfWeek.getDisplayName(DayNameStyle.FULL, Locale.getDefault()) }.getOrNull()
+} ?: "Today"
+
 private fun openHearth(baseUrl: String): Action =
     actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$baseUrl/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
@@ -375,9 +369,8 @@ private fun openHearth(baseUrl: String): Action =
 
 private val KeyParam = ActionParameters.Key<String>("key")
 private val DoneParam = ActionParameters.Key<Boolean>("done")
-private val ShowParam = ActionParameters.Key<Boolean>("show")
 
-/** Tap a chore: it opens up to show Done / Cancel. */
+/** Tap a chore: the widget turns into check | cancel. */
 class SelectAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Ui.selected.value = parameters[KeyParam]
@@ -385,12 +378,13 @@ class SelectAction : ActionCallback {
     }
 }
 
-/** Done (or Not done): mark it on the phone now, tell the house in the background. */
+/** Check (or take it back): mark it on the phone now, tell the house in the background. */
 class ConfirmAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val key = parameters[KeyParam] ?: return
         val done = parameters[DoneParam] ?: true
-        Ui.selected.value = null
+        // back to the list, or straight to "You've done your part" if that was the last one
+        Ui.reset()
         Store(context).check(key, done)
         ChoresWidget.redraw(context)
         Sync.refreshSoon(context)
@@ -404,16 +398,20 @@ class CancelAction : ActionCallback {
     }
 }
 
+/** Tap "You've done your part" to see the finished list again. */
 class PeekAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Ui.peek.value = parameters[ShowParam] ?: true
+        Ui.peek.value = true
         Ui.selected.value = null
         ChoresWidget().update(context, glanceId)
     }
 }
 
+/** Tap the day's name: back to the normal view, and check with the house. */
 class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        Ui.reset()
+        ChoresWidget().update(context, glanceId)
         Sync.refreshSoon(context)
     }
 }

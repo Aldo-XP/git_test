@@ -1,37 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- what the widget picker shows before the widget is placed -->
+<!-- what the widget picker shows before the widget is placed: the day's list, a line, HEARTH down the side -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/preview_bg"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:orientation="horizontal">
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="14dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Saturday"
+            android:textColor="#1B2340"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="○  Kitchen reset"
+            android:textColor="#1B2340"
+            android:textSize="14sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="○  Laundry"
+            android:textColor="#1B2340"
+            android:textSize="14sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="○  Sweep porch"
+            android:textColor="#1B2340"
+            android:textSize="14sp" />
+    </LinearLayout>
+    <View
+        android:layout_width="2dp"
+        android:layout_height="match_parent"
+        android:background="#8B91A3" />
     <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Saturday"
-        android:textColor="#1B2340"
-        android:textSize="16sp"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:lineSpacingMultiplier="1.35"
+        android:text="H\nE\nA\nR\nT\nH"
+        android:textColor="#3B4E9E"
+        android:textSize="13sp"
         android:textStyle="bold" />
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="○   Kitchen reset"
-        android:textColor="#1B2340"
-        android:textSize="14sp" />
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="○   Water the plants"
-        android:textColor="#1B2340"
-        android:textSize="14sp" />
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="✓   Bins to the curb"
-        android:textColor="#8B91A3"
-        android:textSize="14sp" />
 </LinearLayout>

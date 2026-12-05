@@ -20,9 +20,8 @@ house needs.
   backups, and JSON import for a whole new chore plan.
 
 No accounts, no cloud. One zero-dependency Node server, one JSON file of data,
-private to your Tailscale network. Missed dailies just reset tomorrow — no
-guilt pile; missed weekly chores follow you within the week ("from Tue"),
-then let go.
+private to your Tailscale network. Missed chores just let go: Today only ever
+shows today's list, so there's no guilt pile.
 
 ## Run it
 
@@ -123,11 +122,14 @@ busy few days never means a wall of leftovers. The Week tab still shows the whol
 
 `android/` is a small Kotlin app whose whole job is a home-screen widget:
 
-- A 2x2 by default (stretch it for full names + minutes). Shows **your** chores
-  for today; tap one, then **Done** or **Cancel**.
-- Done chores are struck through and greyed out. When everything's done it
-  says **Done for the day**, and the list stays that way until 4 AM. Tap the
-  message to look back at the list (and undo something).
+- A 2x2 by default (stretch it for full names). The day's name on top, **your**
+  chores for today below it, each with a big circle, and HEARTH down the right
+  edge behind a line (tap it for the full app; tap the day's name to refresh).
+- Tap a chore and the whole widget turns into two halves: a big **✓** on the
+  left checks it off, a big **✗** on the right backs out with nothing changed.
+- Done chores are struck through and greyed out. When everything's done it just
+  says **You've done your part**, nothing else, until the new list at 4 AM.
+  Tap it to look back at the list and undo something (tap the day's name to go back).
 - Check-offs show instantly and reach the house in the background. They wait for
   a connection if there isn't one. The list refreshes every 30 minutes and at 4 AM.
 - Goes through the Funnel address with the invite key, so no Tailscale needed.
