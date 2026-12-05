@@ -108,19 +108,23 @@ rather than in the URL. `by` is `p1` or `p2`.
 
 - `GET /api/today?person=p1` — one person's list for the current day (what the
   phone widget shows): `{date, person, people, items: [{key, choreId, name,
-  minutes, done, from}]}`. `from` is set on weekly chores carried over from
-  earlier in the week. `POST /api/log` with `view: "today", person` returns this
+  minutes, done}]}`. `POST /api/log` with `view: "today", person` returns this
   instead of the whole state.
 
 **The day turns over at 4 AM**, not midnight (`DAY_START_HOUR` in `server.js`,
 mirrored in `public/app.js` and the widget). A chore checked off at 1 AM counts
 for the evening before, and today's list doesn't change until morning.
 
+**Today is just today.** A chore missed earlier in the week doesn't carry over
+onto Today (app or widget). It lets go, wabi-sabi, so coming back after a
+busy few days never means a wall of leftovers. The Week tab still shows the whole week.
+
 ## Phone widget (Android)
 
 `android/` is a small Kotlin app whose whole job is a home-screen widget:
 
-- Shows **your** chores for today; tap one, then **Done** or **Cancel**.
+- A 2x2 by default (stretch it for full names + minutes). Shows **your** chores
+  for today; tap one, then **Done** or **Cancel**.
 - Done chores are struck through and greyed out. When everything's done it
   says **Done for the day**, and the list stays that way until 4 AM. Tap the
   message to look back at the list (and undo something).

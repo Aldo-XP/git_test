@@ -15,6 +15,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -22,6 +23,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -84,6 +86,9 @@ data class WidgetView(val ready: Boolean, val day: Day?, val error: String?, val
 
 class ChoresWidget : GlanceAppWidget() {
 
+    // lay out for the real size: a 2x2 gets short names, a wider widget gets the whole thing
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         Sync.ensureScheduled(context)
         provideContent {
@@ -122,6 +127,9 @@ class ChoresWidgetReceiver : GlanceAppWidgetReceiver() {
 // ---------------------------------------------------------------- layout
 
 @Composable
+private fun isWide() = LocalSize.current.width >= 250.dp
+
+@Composable
 private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
     val c = GlanceTheme.colors
     val day = v.day
@@ -131,10 +139,10 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
             .appWidgetBackground()
             .cornerRadius(22.dp)
             .background(c.widgetBackground)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Header(v)
-        Spacer(GlanceModifier.height(4.dp))
+        Spacer(GlanceModifier.height(2.dp))
         Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
             when {
                 !v.ready -> Message(
@@ -148,14 +156,14 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
                     action = actionRunCallback<RefreshAction>(),
                 )
                 day.chores.isEmpty() -> Message(
-                    title = "Nothing on your list today",
-                    sub = "New list at 4 AM",
+                    title = "Nothing today",
+                    sub = "Go enjoy the house",
                     action = null,
                     emoji = "☕",
                 )
                 day.allDone && !peek -> Message(
                     title = "Done for the day",
-                    sub = "${day.chores.size} chores · ${day.minutes} min · new list at 4 AM",
+                    sub = "New list at 4 AM",
                     action = actionRunCallback<PeekAction>(actionParametersOf(ShowParam to true)),
                     emoji = "🔥",
                 )
@@ -164,8 +172,8 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
         }
         if (day != null && v.error != null) {
             Text(
-                v.error + " · showing what it last said",
-                style = TextStyle(color = c.onSurfaceVariant, fontSize = 11.sp),
+                v.error,
+                style = TextStyle(color = c.onSurfaceVariant, fontSize = 10.sp),
                 maxLines = 1,
             )
         }
@@ -183,23 +191,23 @@ private fun Header(v: WidgetView) {
         Text(
             title,
             modifier = GlanceModifier.defaultWeight().clickable(openHearth(v.baseUrl)),
-            style = TextStyle(color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         if (day != null && day.chores.isNotEmpty()) {
             Text(
-                "${day.doneCount} of ${day.chores.size}",
-                style = TextStyle(color = c.onSurfaceVariant, fontSize = 13.sp),
+                "${day.doneCount}/${day.chores.size}",
+                style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp),
             )
         }
         Box(
-            modifier = GlanceModifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+            modifier = GlanceModifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
                 .clickable(actionRunCallback<RefreshAction>()),
         ) {
             Image(
                 provider = ImageProvider(R.drawable.ic_refresh),
                 contentDescription = "Refresh",
-                modifier = GlanceModifier.size(18.dp),
+                modifier = GlanceModifier.size(16.dp),
                 colorFilter = ColorFilter.tint(c.onSurfaceVariant),
             )
         }
@@ -208,65 +216,68 @@ private fun Header(v: WidgetView) {
 
 @Composable
 private fun ChoreList(day: Day, selected: String?, finished: Boolean) {
+    val wide = isWide()
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         if (finished) item { FinishedBanner() }
         items(day.chores, itemId = { it.key.hashCode().toLong() }) { chore ->
-            if (chore.key == selected) ConfirmRow(chore) else ChoreRow(chore)
+            if (chore.key == selected) ConfirmRow(chore) else ChoreRow(chore, wide)
         }
     }
 }
 
 @Composable
-private fun ChoreRow(ch: Chore) {
+private fun ChoreRow(ch: Chore, wide: Boolean) {
     val c = GlanceTheme.colors
     val strike = if (ch.done) TextDecoration.LineThrough else TextDecoration.None
     val grey = c.outline
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp)
+            .padding(vertical = 5.dp)
             .clickable(actionRunCallback<SelectAction>(actionParametersOf(KeyParam to ch.key))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(if (ch.done) R.drawable.ic_done else R.drawable.ic_todo),
             contentDescription = if (ch.done) "Done" else "Not done yet",
-            modifier = GlanceModifier.size(20.dp),
+            modifier = GlanceModifier.size(18.dp),
             colorFilter = ColorFilter.tint(if (ch.done) grey else c.primary),
         )
-        Spacer(GlanceModifier.width(10.dp))
+        Spacer(GlanceModifier.width(8.dp))
         Text(
-            ch.name,
+            if (wide) ch.name else ch.shortName,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(color = if (ch.done) grey else c.onSurface, fontSize = 14.sp, textDecoration = strike),
             maxLines = 2,
         )
-        Spacer(GlanceModifier.width(8.dp))
-        Text(
-            if (ch.from != null && !ch.done) "from ${ch.from}" else "${ch.minutes}m",
-            style = TextStyle(color = if (ch.done) grey else c.onSurfaceVariant, fontSize = 12.sp, textDecoration = strike),
-        )
+        if (wide) {
+            Spacer(GlanceModifier.width(8.dp))
+            Text(
+                "${ch.minutes}m",
+                style = TextStyle(color = if (ch.done) grey else c.onSurfaceVariant, fontSize = 12.sp, textDecoration = strike),
+            )
+        }
     }
 }
 
-/** The tapped row: its name, then the two choices. */
+/** The tapped row: its full name, then the two choices. */
 @Composable
 private fun ConfirmRow(ch: Chore) {
     val c = GlanceTheme.colors
-    Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .cornerRadius(16.dp)
                 .background(c.secondaryContainer)
-                .padding(10.dp),
+                .padding(8.dp),
         ) {
             Text(
                 ch.name,
-                style = TextStyle(color = c.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                maxLines = 2,
+                style = TextStyle(color = c.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                maxLines = 3,
             )
-            Spacer(GlanceModifier.height(8.dp))
+            Spacer(GlanceModifier.height(6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 Pill(
                     label = if (ch.done) "Not done" else "Done",
@@ -274,7 +285,7 @@ private fun ConfirmRow(ch: Chore) {
                     action = actionRunCallback<ConfirmAction>(actionParametersOf(KeyParam to ch.key, DoneParam to !ch.done)),
                     modifier = GlanceModifier.defaultWeight(),
                 )
-                Spacer(GlanceModifier.width(8.dp))
+                Spacer(GlanceModifier.width(6.dp))
                 Pill(
                     label = "Cancel",
                     filled = false,
@@ -291,9 +302,9 @@ private fun Pill(label: String, filled: Boolean, action: Action, modifier: Glanc
     val c = GlanceTheme.colors
     Box(
         modifier = modifier
-            .cornerRadius(18.dp)
+            .cornerRadius(16.dp)
             .background(if (filled) c.primary else c.surface)
-            .padding(vertical = 9.dp)
+            .padding(vertical = 8.dp)
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
@@ -301,10 +312,11 @@ private fun Pill(label: String, filled: Boolean, action: Action, modifier: Glanc
             label,
             style = TextStyle(
                 color = if (filled) c.onPrimary else c.onSurface,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             ),
+            maxLines = 1,
         )
     }
 }
@@ -316,16 +328,17 @@ private fun FinishedBanner() {
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 5.dp)
             .clickable(actionRunCallback<PeekAction>(actionParametersOf(ShowParam to false))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "🔥 Done for the day",
+            "🔥 All done",
             modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
         )
-        Text("hide list", style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp))
+        Text("hide", style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp))
     }
 }
 
@@ -338,18 +351,18 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (emoji != null) Text(emoji, style = TextStyle(fontSize = 26.sp))
+        if (emoji != null) Text(emoji, style = TextStyle(fontSize = 24.sp))
         Text(
             title,
             style = TextStyle(
                 color = c.onSurface,
-                fontSize = if (emoji != null) 19.sp else 15.sp,
+                fontSize = if (emoji != null) 17.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             ),
         )
         if (sub != null) {
-            Spacer(GlanceModifier.height(3.dp))
+            Spacer(GlanceModifier.height(2.dp))
             Text(sub, style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center))
         }
     }

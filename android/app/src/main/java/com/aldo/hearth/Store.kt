@@ -11,9 +11,10 @@ data class Chore(
     val name: String,
     val minutes: Int,
     val done: Boolean,
-    /** "Tue" when it's a weekly chore carried over from earlier in the week. */
-    val from: String?,
-)
+) {
+    /** "Kitchen reset — dishes, counters, sink" → "Kitchen reset": room to breathe on a 2x2. */
+    val shortName get() = name.split(" — ", " – ", " - ").first().trim().ifBlank { name }
+}
 
 data class Person(val id: String, val name: String)
 
@@ -92,7 +93,6 @@ class Store(context: Context) {
                 name = c.optString("name"),
                 minutes = c.optInt("minutes"),
                 done = waiting[key]?.done ?: c.optBoolean("done"),
-                from = if (c.isNull("from")) null else c.optString("from").ifBlank { null },
             )
         }
         return Day(date, o.optString("person"), parsePeople(raw), chores, sp.getLong("fetchedAt", 0))

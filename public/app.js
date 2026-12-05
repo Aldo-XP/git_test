@@ -135,14 +135,8 @@ function todayInstances() {
   const ti = (s2d(today).getDay() + 6) % 7;
   const inWeek = S.data.plan.week === mondayOf(today);
   if (!inWeek) return { ti, mine: [], theirs: [], all: [] };
-  const born = (S.data.createdAt || '').slice(0, 10); // don't nag about days before the app existed
-  const all = S.data.plan.instances.filter((i) => {
-    if (i.skipped) return false;
-    if (i.freq === 'daily') return i.day === ti;
-    if (i.day === ti) return true;
-    // missed earlier this week carries forward (and stays, struck through, once done today)
-    return i.day < ti && S.data.plan.days[i.day] >= born && (!i.done || i.done.date === today);
-  });
+  // just today's chores. Anything missed earlier in the week lets go (wabi-sabi: no pile-up to catch up on)
+  const all = S.data.plan.instances.filter((i) => !i.skipped && i.day === ti);
   const sortFn = (a, b) => (a.day - b.day) || (b.minutes - a.minutes);
   return {
     ti,
@@ -155,8 +149,6 @@ function todayInstances() {
 function choreRow(i, compact) {
   const p = person(i.personId);
   const chips = [];
-  const ti = (s2d(localToday()).getDay() + 6) % 7;
-  if (!compact && i.freq !== 'daily' && i.day < ti && !i.done) chips.push(`<span class="chip amber">from ${DAYS_S[i.day]}</span>`);
   if (i.swapped) chips.push(`<span class="chip">swapped</span>`);
   if (i.moved && !compact) chips.push(`<span class="chip">moved</span>`);
   if (i.skipped) chips.push(`<span class="chip">skipped</span>`);

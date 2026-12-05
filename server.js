@@ -100,7 +100,6 @@ const houseToday = () => {
   if (d.getHours() < DAY_START_HOUR) d.setDate(d.getDate() - 1);
   return d2s(d);
 };
-const DAYS_S = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(s2d(s).getTime());
 const WEEK0 = s2d('2024-01-01'); // a Monday
 const weekIndex = (mondayStr) => Math.round((s2d(mondayStr) - WEEK0) / 604800000);
@@ -317,22 +316,16 @@ function statePayload(weekStr) {
 }
 
 /* One person's list for the current house day: what the phone widget shows.
-   Mirrors todayInstances() in public/app.js: today's chores, plus weekly ones missed
-   earlier this week (those stay, struck through, once they're done today). */
+   Mirrors todayInstances() in public/app.js: just today's chores. Anything missed
+   earlier in the week lets go; nothing piles up (wabi-sabi). */
 function todayPayload(personId) {
   if (!personIds().includes(personId)) throw httpError(400, 'Say whose list: ?person=' + personIds().join(' or ?person='));
   const today = houseToday();
   const plan = buildPlan(mondayOf(today));
   const ti = (s2d(today).getDay() + 6) % 7;
-  const born = (db.createdAt || '').slice(0, 10); // don't nag about days before the app existed
   const items = plan.instances
-    .filter((i) => {
-      if (i.skipped || i.personId !== personId) return false;
-      if (i.freq === 'daily') return i.day === ti;
-      if (i.day === ti) return true;
-      return i.day < ti && plan.days[i.day] >= born && (!i.done || i.done.date === today);
-    })
-    .sort((a, b) => (a.day - b.day) || (b.minutes - a.minutes))
+    .filter((i) => !i.skipped && i.personId === personId && i.day === ti)
+    .sort((a, b) => b.minutes - a.minutes)
     .map((i) => ({
       key: i.key,
       choreId: i.choreId,
@@ -340,7 +333,6 @@ function todayPayload(personId) {
       room: i.room,
       minutes: i.minutes,
       done: !!i.done,
-      from: i.day < ti ? DAYS_S[i.day] : null, // carried over from an earlier day this week
     }));
   return {
     rev: db.rev,
