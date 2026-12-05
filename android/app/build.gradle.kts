@@ -24,8 +24,8 @@ android {
         applicationId = "com.aldo.hearth"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
         buildConfigField("String", "DEFAULT_BASE_URL", "\"${secrets.getProperty("baseUrl", "https://mac-mini.tailae7c59.ts.net:8443")}\"")
         buildConfigField("String", "DEFAULT_KEY", "\"${secrets.getProperty("key", "")}\"")
     }

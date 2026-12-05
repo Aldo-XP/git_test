@@ -122,7 +122,8 @@ busy few days never means a wall of leftovers. The Week tab still shows the whol
 
 `android/` is a small Kotlin app whose whole job is a home-screen widget:
 
-- A 2x2 by default (stretch it for full names). The day's name on top, **your**
+- A 2x2 square (it's always drawn square, centred in its cells; stretch it wide for
+  full names). The day's name on top, **your**
   chores for today below it, each with a big circle, and HEARTH down the right
   edge behind a line (tap it for the full app; tap the day's name to refresh).
 - Tap a chore and the whole widget turns into two halves: a big **✓** on the

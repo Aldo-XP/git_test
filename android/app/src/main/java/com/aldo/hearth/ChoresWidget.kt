@@ -147,19 +147,24 @@ private fun isWide() = LocalSize.current.width >= 250.dp
 private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
     val c = GlanceTheme.colors
     val picked = v.day?.chores?.firstOrNull { it.key == selected }
-    Row(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .cornerRadius(22.dp)
-            .background(c.widgetBackground),
-    ) {
-        if (picked != null) {
-            CheckOrCancel(picked)
-        } else {
-            ListSide(v, peek)
-            Line()
-            HearthStrip(v.baseUrl)
+    // A square, as drawn: home-screen cells usually run a little taller than wide, so the card
+    // is never taller than it is wide and sits centred in its cells. Stretched wide, it fills.
+    val size = LocalSize.current
+    val card = if (size.height > size.width) GlanceModifier.size(size.width, size.width) else GlanceModifier.fillMaxSize()
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = card
+                .appWidgetBackground()
+                .cornerRadius(22.dp)
+                .background(c.widgetBackground),
+        ) {
+            if (picked != null) {
+                CheckOrCancel(picked)
+            } else {
+                ListSide(v, peek)
+                Line()
+                HearthStrip(v.baseUrl)
+            }
         }
     }
 }
