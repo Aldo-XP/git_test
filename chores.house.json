@@ -1,8 +1,10 @@
 {
-  "_comment": "The tuned plan for this house — see HOUSE.md for the walkthrough it came from. Cap: ~30 min/person/day (weekdays land ~25 each, weekends ~32). Carpet-heavy house + Bernedoodle → vacuuming is split into three zones. Laundry is deliberately two alternating slots so each person does one a week. Dishwasher is down, so the kitchen reset is a hand-wash job for now. day: 0=Mon … 6=Sun.",
+  "_comment": "The tuned plan for this house — see HOUSE.md for the walkthrough it came from. Cap: ~30 min/person/day (weekdays land ~25 each, weekends ~32). Carpet-heavy house + Bernedoodle → vacuuming is split into three zones. Laundry is deliberately two alternating slots so each person does one a week. Dishwasher is down, so the kitchen reset is a hand-wash job for now. Workout is every day for both of us (added 2026-12-05): Hearth has no 'both', so it's one daily chore each, and it sits outside the chore cap. day: 0=Mon … 6=Sun.",
   "chores": [
     { "name": "Kitchen reset — dishes, counters, sink", "room": "Kitchen", "minutes": 15, "freq": "daily", "assign": "alt", "altOffset": 0 },
     { "name": "Evening tidy-up — toys, couch, surfaces", "room": "Whole house", "minutes": 10, "freq": "daily", "assign": "alt", "altOffset": 1 },
+    { "name": "Workout", "minutes": 30, "freq": "daily", "assign": "p1" },
+    { "name": "Workout", "minutes": 30, "freq": "daily", "assign": "p2" },
 
     { "name": "Vacuum basement — family room + office", "room": "Basement", "minutes": 20, "freq": 1, "day": 0, "assign": "alt", "altOffset": 0 },
     { "name": "Clean main bathroom", "room": "Upstairs", "minutes": 20, "freq": 1, "day": 1, "assign": "alt", "altOffset": 1 },

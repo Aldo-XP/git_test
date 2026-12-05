@@ -2,19 +2,31 @@ package com.aldo.hearth
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
 import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
@@ -37,6 +49,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
@@ -54,9 +67,16 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.time.format.TextStyle as DayNameStyle
 
 /** Little bits of widget state that only matter while you're looking at it. */
@@ -70,6 +90,39 @@ object Ui {
 
     fun bump() { tick.value = tick.value + 1 }
     fun reset() { selected.value = null; peek.value = false }
+
+    private const val TIMEOUT = "hearth-ui-timeout"
+
+    /**
+     * Nothing is left hanging: a check / cancel goes back to the list after 10 seconds, and a
+     * look back goes back to "Enjoy your day" after 30. Call after every tap that
+     * changes what's showing; on the plain list it just calls the wait off.
+     */
+    fun armTimeout(context: Context) {
+        val wm = WorkManager.getInstance(context)
+        val seconds = when {
+            selected.value != null -> 10L
+            peek.value -> 30L
+            else -> 0L
+        }
+        if (seconds == 0L) {
+            wm.cancelUniqueWork(TIMEOUT)
+        } else {
+            wm.enqueueUniqueWork(
+                TIMEOUT, ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<UiTimeoutWorker>().setInitialDelay(seconds, TimeUnit.SECONDS).build(),
+            )
+        }
+    }
+}
+
+/** The wait from [Ui.armTimeout] ran out with nothing tapped. */
+class UiTimeoutWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Ui.reset()
+        ChoresWidget.redraw(applicationContext)
+        return Result.success()
+    }
 }
 
 /** What the widget should show right now, worked out from the store and the clock. */
@@ -100,7 +153,7 @@ class ChoresWidget : GlanceAppWidget() {
             val selected by Ui.selected.collectAsState()
             val peek by Ui.peek.collectAsState()
             val view = remember(tick) { WidgetView.read(context) }
-            GlanceTheme { WidgetBody(view, selected, peek) }
+            WidgetBody(view, selected, peek)
         }
     }
 
@@ -128,40 +181,62 @@ class ChoresWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-// ---------------------------------------------------------------- layout
+// ---------------------------------------------------------------- look
+//
+// Matches the "Hearth widget" design canvas, where a 2x2 is a 212dp square.
 //
 //  the list                               a chore tapped
 //  +-----------------------+---+          +-----------+-----------+
-//  | Saturday              | H |          |           |           |
-//  | ( ) Kitchen reset     | E |          |     ✓     |     ✗     |
-//  | ( ) Laundry           | A |          |           |           |
-//  | (✓) Sweep porch       | R |          +-----------+-----------+
-//  |                       | T |
-//  |                       | H |
-//  +-----------------------+---+
+//  | Sunday                |   |          |           |           |
+//  | ( ) Kitchen reset     | H |          |     ✓     |     ✗     |
+//  | ( ) Change bed sheets | E |          |           |           |
+//  | (✓) Fridge cleanout   | A |          +-----------+-----------+
+//  |                       | R |
+//  |                       | T |   HEARTH lies on its side, reading down:
+//  +-----------------------+---+   tip the phone left and it reads normally.
+
+/** Hearth's own Ember colours (public/styles.css). Fixed, so it stays warm whatever the wallpaper. */
+private object Ember {
+    val card = Color(0xFF2B241E)
+    val line = Color(0xFF7D6F60)
+    val ink = ColorProvider(Color(0xFFEFE7DA))
+    val muted = ColorProvider(Color(0xFFA29684))
+    val hearth = Color(0xFFE0764F).toArgb()
+}
+
+private val EdgeStart = 16.dp
+private val EdgeEnd = 10.dp
+private val EdgeBottom = 8.dp
+private val TitleTop = 16.dp
+private val TitleBottom = 6.dp
+private val Ring = 18.dp
+private val RingGap = 10.dp
+private val StripWidth = 30.dp
+private val LineWidth = 1.5.dp
 
 @Composable
 private fun isWide() = LocalSize.current.width >= 250.dp
 
 @Composable
 private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
-    val c = GlanceTheme.colors
     val picked = v.day?.chores?.firstOrNull { it.key == selected }
     // A square, as drawn: home-screen cells usually run a little taller than wide, so the card
     // is never taller than it is wide and sits centred in its cells. Stretched wide, it fills.
     val size = LocalSize.current
-    val card = if (size.height > size.width) GlanceModifier.size(size.width, size.width) else GlanceModifier.fillMaxSize()
+    val square = size.height > size.width
+    val cardH = if (square) size.width else size.height
+    val card = if (square) GlanceModifier.size(size.width, size.width) else GlanceModifier.fillMaxSize()
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Row(
             modifier = card
                 .appWidgetBackground()
                 .cornerRadius(22.dp)
-                .background(c.widgetBackground),
+                .background(Ember.card),
         ) {
             if (picked != null) {
                 CheckOrCancel(picked)
             } else {
-                ListSide(v, peek)
+                ListSide(v, peek, size.width, cardH)
                 Line()
                 HearthStrip(v.baseUrl)
             }
@@ -172,37 +247,35 @@ private fun WidgetBody(v: WidgetView, selected: String?, peek: Boolean) {
 /** The full-height line between the two sides. */
 @Composable
 private fun Line() {
-    Box(modifier = GlanceModifier.width(1.5.dp).fillMaxHeight().background(GlanceTheme.colors.outline)) {}
+    Box(modifier = GlanceModifier.width(LineWidth).fillMaxHeight().background(Ember.line)) {}
 }
 
-/** The day's name, then the chores (or a word about them). Tap the day's name to refresh. */
+/** The day's name, then the chores, or a few words centred on the card. */
 @Composable
-private fun RowScope.ListSide(v: WidgetView, peek: Boolean) {
-    val c = GlanceTheme.colors
+private fun RowScope.ListSide(v: WidgetView, peek: Boolean, cardW: Dp, cardH: Dp) {
     val day = v.day
-    Column(
-        modifier = GlanceModifier
-            .defaultWeight()
-            .fillMaxHeight()
-            .padding(start = 14.dp, top = 12.dp, end = 10.dp, bottom = 8.dp),
-    ) {
-        Text(
-            dayName(day),
-            modifier = GlanceModifier.fillMaxWidth().clickable(actionRunCallback<RefreshAction>()),
-            style = TextStyle(color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        Spacer(GlanceModifier.height(6.dp))
-        Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
+    val side = GlanceModifier.defaultWeight().fillMaxHeight()
+    if (day != null && day.chores.isNotEmpty() && (!day.allDone || peek)) {
+        Column(modifier = side.padding(start = EdgeStart, end = EdgeEnd, bottom = EdgeBottom)) {
+            Title(day, lookingBack = day.allDone)
+            ChoreList(day, cardW, cardH)
+        }
+    } else {
+        Box(modifier = side) {
             when {
                 !v.ready -> Message(
                     title = "Set up Hearth",
                     sub = "Tap to pick whose phone this is",
                     action = actionStartActivity<MainActivity>(),
                 )
-                day == null -> Message(
-                    title = v.error ?: "Getting today's chores…",
+                day == null && v.error != null -> Message(
+                    title = v.error,
                     sub = "Tap to try again",
+                    action = actionRunCallback<RefreshAction>(),
+                )
+                day == null -> Message(
+                    title = "Getting today's chores…",
+                    sub = null,
                     action = actionRunCallback<RefreshAction>(),
                 )
                 day.chores.isEmpty() -> Message(
@@ -211,86 +284,104 @@ private fun RowScope.ListSide(v: WidgetView, peek: Boolean) {
                     action = null,
                     emoji = "☕",
                 )
-                // everything checked off: just this, until the new list. Tap it to look back (and undo).
-                day.allDone && !peek -> Message(
-                    title = "You've done your part",
-                    sub = null,
-                    action = actionRunCallback<PeekAction>(),
-                )
-                else -> ChoreList(day)
+                else -> AllDone()
             }
-        }
-        if (day != null && v.error != null) {
-            Text(
-                v.error,
-                style = TextStyle(color = c.onSurfaceVariant, fontSize = 10.sp),
-                maxLines = 1,
-            )
+            // drawn last, so it sits on top and keeps its own tap
+            Column(modifier = GlanceModifier.fillMaxWidth().padding(start = EdgeStart, end = EdgeEnd)) {
+                Title(day, lookingBack = false)
+            }
         }
     }
 }
 
-/** H-E-A-R-T-H down the right edge. Tap it for the full app. */
+/**
+ * The day's name. Tap it to check with the house; looking back at a finished list it reads
+ * "‹ Sunday" and takes you back to "Enjoy your day". Its padding is part of the tap.
+ */
+@Composable
+private fun Title(day: Day?, lookingBack: Boolean) {
+    val name = dayName(day)
+    Text(
+        if (lookingBack) "‹ $name" else name,
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(top = TitleTop, bottom = TitleBottom)
+            .clickable(actionRunCallback<RefreshAction>())
+            .semantics { contentDescription = if (lookingBack) "Back" else "$name, refresh" },
+        style = TextStyle(color = Ember.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+        maxLines = 1,
+    )
+}
+
+/** HEARTH on its side down the right edge. Tap it for the full app. */
 @Composable
 private fun HearthStrip(baseUrl: String) {
-    val c = GlanceTheme.colors
-    Column(
+    val context = LocalContext.current
+    val dm = context.resources.displayMetrics
+    val word = remember(dm.density, context.resources.configuration.fontScale) { sidewaysWord(context, "HEARTH") }
+    Box(
         modifier = GlanceModifier
-            .width(30.dp)
+            .width(StripWidth)
             .fillMaxHeight()
-            .padding(vertical = 10.dp)
             .clickable(openHearth(baseUrl))
             .semantics { contentDescription = "Open Hearth" },
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        "HEARTH".forEach { letter ->
-            Box(modifier = GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    letter.toString(),
-                    style = TextStyle(
-                        color = c.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    ),
-                )
-            }
-        }
+        Image(
+            provider = ImageProvider(word),
+            contentDescription = null,
+            modifier = GlanceModifier.size((word.width / dm.density).dp, (word.height / dm.density).dp),
+        )
     }
 }
 
+/**
+ * The chores, sharing the room under the day's name: roomy rows (about 48dp) for a short
+ * list, closer for a long one, never under 30dp; past that the list scrolls.
+ */
 @Composable
-private fun ChoreList(day: Day) {
+private fun ColumnScope.ChoreList(day: Day, cardW: Dp, cardH: Dp) {
+    val context = LocalContext.current
     val wide = isWide()
-    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-        items(day.chores, itemId = { it.key.hashCode().toLong() }) { chore -> ChoreRow(chore, wide) }
+    val textW = cardW - LineWidth - StripWidth - EdgeStart - EdgeEnd - Ring - RingGap
+    // the ring sits level with a name's first line
+    val oneLine = textHeight(context, "Sunday", 14f, textW, maxLines = 1)
+    val ringTop = ((oneLine - Ring) / 2).coerceAtLeast(0.dp)
+    val titleH = TitleTop + TitleBottom + textHeight(context, dayName(day), 16f, cardW, bold = true, maxLines = 1)
+    val room = cardH - titleH - EdgeBottom
+    val names = day.chores.sumOf {
+        maxOf(textHeight(context, if (wide) it.name else it.shortName, 14f, textW), ringTop + Ring).value.toDouble()
+    }
+    val pad = ((room.value - names.toFloat()) / (2 * day.chores.size)).coerceIn(6f, 15f).dp
+    LazyColumn(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
+        items(day.chores, itemId = { it.key.hashCode().toLong() }) { chore -> ChoreRow(chore, wide, ringTop, pad) }
     }
 }
 
-/** A big circle and the chore. Done ones are filled in, struck through and greyed out. */
+/** A ring and the chore; the whole row is the button. Done ones get a soft disc, struck through and greyed. */
 @Composable
-private fun ChoreRow(ch: Chore, wide: Boolean) {
-    val c = GlanceTheme.colors
-    val grey = c.outline
+private fun ChoreRow(ch: Chore, wide: Boolean, ringTop: Dp, pad: Dp) {
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable(actionRunCallback<SelectAction>(actionParametersOf(KeyParam to ch.key))),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = pad)
+            .clickable(actionRunCallback<SelectAction>(actionParametersOf(KeyParam to ch.key)))
+            .semantics { contentDescription = if (ch.done) "${ch.name}, done" else ch.name },
+        verticalAlignment = Alignment.Top,
     ) {
-        Image(
-            provider = ImageProvider(if (ch.done) R.drawable.ic_done else R.drawable.ic_todo),
-            contentDescription = if (ch.done) "Done" else "Not done yet",
-            modifier = GlanceModifier.size(22.dp),
-            colorFilter = ColorFilter.tint(if (ch.done) grey else c.primary),
-        )
-        Spacer(GlanceModifier.width(8.dp))
+        Box(modifier = GlanceModifier.padding(top = ringTop)) {
+            Image(
+                provider = ImageProvider(if (ch.done) R.drawable.ic_done else R.drawable.ic_todo),
+                contentDescription = null,
+                modifier = GlanceModifier.size(Ring),
+            )
+        }
+        Spacer(GlanceModifier.width(RingGap))
         Text(
             if (wide) ch.name else ch.shortName,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
-                color = if (ch.done) grey else c.onSurface,
+                color = if (ch.done) Ember.muted else Ember.ink,
                 fontSize = 14.sp,
                 textDecoration = if (ch.done) TextDecoration.LineThrough else TextDecoration.None,
             ),
@@ -305,42 +396,58 @@ private fun ChoreRow(ch: Chore, wide: Boolean) {
  */
 @Composable
 private fun RowScope.CheckOrCancel(ch: Chore) {
-    val c = GlanceTheme.colors
     Box(
         modifier = GlanceModifier
             .defaultWeight()
             .fillMaxHeight()
-            .clickable(actionRunCallback<ConfirmAction>(actionParametersOf(KeyParam to ch.key, DoneParam to !ch.done))),
+            .clickable(actionRunCallback<ConfirmAction>(actionParametersOf(KeyParam to ch.key, DoneParam to !ch.done)))
+            .semantics { contentDescription = if (ch.done) "Not done after all: ${ch.name}" else "Done: ${ch.name}" },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            provider = ImageProvider(if (ch.done) R.drawable.ic_undo else R.drawable.ic_check),
-            contentDescription = if (ch.done) "Not done after all: ${ch.name}" else "Done: ${ch.name}",
-            modifier = GlanceModifier.size(56.dp),
-            colorFilter = ColorFilter.tint(c.primary),
-        )
+        if (ch.done) {
+            Image(ImageProvider(R.drawable.ic_undo), contentDescription = null, modifier = GlanceModifier.size(38.dp, 30.dp))
+        } else {
+            Image(ImageProvider(R.drawable.ic_check), contentDescription = null, modifier = GlanceModifier.size(38.dp, 28.dp))
+        }
     }
     Line()
     Box(
         modifier = GlanceModifier
             .defaultWeight()
             .fillMaxHeight()
-            .clickable(actionRunCallback<CancelAction>()),
+            .clickable(actionRunCallback<CancelAction>())
+            .semantics { contentDescription = "Cancel" },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_close),
-            contentDescription = "Cancel",
-            modifier = GlanceModifier.size(56.dp),
-            colorFilter = ColorFilter.tint(c.onSurfaceVariant),
+        Image(ImageProvider(R.drawable.ic_close), contentDescription = null, modifier = GlanceModifier.size(30.dp))
+    }
+}
+
+/** Everything's checked off: just this, until the new list. Tap it to look back (and undo). */
+@Composable
+private fun AllDone() {
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .padding(start = EdgeStart, end = EdgeEnd)
+            .clickable(actionRunCallback<PeekAction>())
+            .semantics { contentDescription = "Enjoy your day. Show the list" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "Enjoy your day",
+            style = TextStyle(color = Ember.ink, fontSize = 17.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center),
         )
     }
 }
 
 @Composable
 private fun Message(title: String, sub: String?, action: Action?, emoji: String? = null) {
-    val c = GlanceTheme.colors
-    val base = GlanceModifier.fillMaxSize()
+    val words = listOfNotNull(title, sub).joinToString(". ")
+    val base = GlanceModifier
+        .fillMaxSize()
+        .padding(start = EdgeStart, end = EdgeEnd)
+        .semantics { contentDescription = words }
     Column(
         modifier = if (action != null) base.clickable(action) else base,
         verticalAlignment = Alignment.CenterVertically,
@@ -350,7 +457,7 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
         Text(
             title,
             style = TextStyle(
-                color = c.onSurface,
+                color = Ember.ink,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -358,9 +465,54 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
         )
         if (sub != null) {
             Spacer(GlanceModifier.height(2.dp))
-            Text(sub, style = TextStyle(color = c.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center))
+            Text(sub, style = TextStyle(color = Ember.muted, fontSize = 12.sp, textAlign = TextAlign.Center))
         }
     }
+}
+
+/**
+ * How tall [text] comes out at [sp] in a [width]-wide box, as the home screen will draw it.
+ * A widget can't measure its own text, but the app can: same fonts, same font size setting.
+ */
+private fun textHeight(context: Context, text: String, sp: Float, width: Dp, bold: Boolean = false, maxLines: Int = 2): Dp {
+    val dm = context.resources.displayMetrics
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, dm)
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+    val px = (width.value * dm.density).toInt().coerceAtLeast(1)
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, px)
+        .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+        .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+        .setUseLineSpacingFromFallbacks(true)
+        .setIncludePad(true)
+        .setEllipsize(TextUtils.TruncateAt.END)
+        .setMaxLines(maxLines)
+        .build()
+    return (layout.height / dm.density).dp
+}
+
+/**
+ * [text] turned a quarter clockwise so it reads top to bottom, cut to its ink so it centres
+ * true. Widgets can't turn text, so it goes up as a picture, drawn in the phone's own font.
+ */
+private fun sidewaysWord(context: Context, text: String): Bitmap {
+    val dm = context.resources.displayMetrics
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, 500, false)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, dm)
+        letterSpacing = 0.3f
+        color = Ember.hearth
+    }
+    val ink = Rect().also { paint.getTextBounds(text, 0, text.length, it) }
+    val margin = 2
+    val bmp = Bitmap.createBitmap(ink.height() + 2 * margin, ink.width() + 2 * margin, Bitmap.Config.ARGB_8888)
+    Canvas(bmp).apply {
+        // turned, the text's x runs down the picture and its y runs right to left
+        rotate(90f)
+        drawText(text, (margin - ink.left).toFloat(), (-margin - ink.bottom).toFloat(), paint)
+    }
+    return bmp
 }
 
 private fun dayName(day: Day?): String = day?.let {
@@ -379,6 +531,7 @@ private val DoneParam = ActionParameters.Key<Boolean>("done")
 class SelectAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Ui.selected.value = parameters[KeyParam]
+        Ui.armTimeout(context)
         ChoresWidget().update(context, glanceId)
     }
 }
@@ -388,8 +541,9 @@ class ConfirmAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val key = parameters[KeyParam] ?: return
         val done = parameters[DoneParam] ?: true
-        // back to the list, or straight to "You've done your part" if that was the last one
+        // back to the list, or straight to "Enjoy your day" if that was the last one
         Ui.reset()
+        Ui.armTimeout(context)
         Store(context).check(key, done)
         ChoresWidget.redraw(context)
         Sync.refreshSoon(context)
@@ -399,15 +553,17 @@ class ConfirmAction : ActionCallback {
 class CancelAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Ui.selected.value = null
+        Ui.armTimeout(context)
         ChoresWidget().update(context, glanceId)
     }
 }
 
-/** Tap "You've done your part" to see the finished list again. */
+/** Tap "Enjoy your day" to see the finished list again. */
 class PeekAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Ui.peek.value = true
         Ui.selected.value = null
+        Ui.armTimeout(context)
         ChoresWidget().update(context, glanceId)
     }
 }
@@ -416,6 +572,7 @@ class PeekAction : ActionCallback {
 class RefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Ui.reset()
+        Ui.armTimeout(context)
         ChoresWidget().update(context, glanceId)
         Sync.refreshSoon(context)
     }

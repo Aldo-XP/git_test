@@ -102,8 +102,9 @@ object Sync {
     fun describe(e: Exception): String = when {
         e is HttpError && e.code == 401 -> "The house didn't take the invite key"
         e is HttpError && e.code == 429 -> "Too many tries; waiting a minute"
-        e is HttpError -> e.message ?: "The house said no"
-        else -> "Can't reach the house right now"
+        // a bare "HTTP 502" means the house (or the way to it) is down, not that it said no
+        e is HttpError -> e.message?.takeUnless { it.startsWith("HTTP ") } ?: "The house isn't answering"
+        else -> "Can't reach the house"
     }
 }
 

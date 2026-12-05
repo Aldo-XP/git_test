@@ -123,14 +123,18 @@ busy few days never means a wall of leftovers. The Week tab still shows the whol
 `android/` is a small Kotlin app whose whole job is a home-screen widget:
 
 - A 2x2 square (it's always drawn square, centred in its cells; stretch it wide for
-  full names). The day's name on top, **your**
-  chores for today below it, each with a big circle, and HEARTH down the right
-  edge behind a line (tap it for the full app; tap the day's name to refresh).
-- Tap a chore and the whole widget turns into two halves: a big **✓** on the
-  left checks it off, a big **✗** on the right backs out with nothing changed.
-- Done chores are struck through and greyed out. When everything's done it just
-  says **You've done your part**, nothing else, until the new list at 4 AM.
-  Tap it to look back at the list and undo something (tap the day's name to go back).
+  full names), in Hearth's warm Ember colours whatever the wallpaper. The design
+  lives on the "Hearth widget" design canvas. The day's name on top, **your**
+  chores for today below it, each with an amber ring, and HEARTH on its side down
+  the right edge behind a line (it reads normally if you tip the phone left; tap it
+  for the full app; tap the day's name to refresh). Rows get roomier when the list is short.
+- Tap a chore (anywhere on its row) and the whole widget turns into two halves: a
+  **✓** on the left checks it off, a **✗** on the right backs out with nothing
+  changed. Left alone, it goes back to the list after 10 seconds.
+- Done chores get a soft brown disc and are struck through and greyed out. When
+  everything's done it just says **Enjoy your day**, nothing else, until the new
+  list at 4 AM. Tap it to look back at the list and undo something; the day's name
+  reads **‹ Sunday** then, and tapping it (or 30 seconds) goes back.
 - Check-offs show instantly and reach the house in the background. They wait for
   a connection if there isn't one. The list refreshes every 30 minutes and at 4 AM.
 - Goes through the Funnel address with the invite key, so no Tailscale needed.

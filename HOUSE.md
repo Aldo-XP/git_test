@@ -60,6 +60,9 @@ of upstairs and the whole basement.
 - Living-room plants need regular watering.
 - Two bathrooms total: the upstairs main bath and the basement office bath.
 - Dishwasher out of order → kitchen reset is a hand-wash job for now.
+- **Workout, every day, both of us** (added 2026-12-05). Hearth has no "both"
+  setting, so it's two daily chores, one always Esteban's and one always Nana
+  Bear's, 30 min each. It's on top of the chore cap above, not part of it.
 
 The tuned plan lives in [`chores.house.json`](chores.house.json) (imported
 2026-08-29). To re-tune later: tweak that file, paste into gear → Import

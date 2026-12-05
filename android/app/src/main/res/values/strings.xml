@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Hearth</string>
     <string name="widget_name">Today\'s chores</string>
-    <string name="widget_description">Your chores for today. Tap one, then Done.</string>
+    <string name="widget_description">Your chores for today. Tap one to check it off.</string>
 </resources>
