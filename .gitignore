@@ -2,3 +2,12 @@ data/
 node_modules/
 .DS_Store
 .claude/
+# phone widget app: build output and machine-only secrets (signing key, invite key)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/secrets.properties
+android/keystore/
+public/*.apk

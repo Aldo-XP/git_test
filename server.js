@@ -92,6 +92,15 @@ const s2d = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date
 const addDays = (s, n) => { const d = s2d(s); d.setDate(d.getDate() + n); return d2s(d); };
 const mondayOf = (s) => addDays(s, -((s2d(s).getDay() + 6) % 7));
 const todayStr = () => d2s(new Date());
+/* The house day turns over at 4 AM, not midnight: a chore finished at 1 AM still counts
+   for the evening before, and today's list (app + phone widget) waits until morning. */
+const DAY_START_HOUR = 4;
+const houseToday = () => {
+  const d = new Date();
+  if (d.getHours() < DAY_START_HOUR) d.setDate(d.getDate() - 1);
+  return d2s(d);
+};
+const DAYS_S = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(s2d(s).getTime());
 const WEEK0 = s2d('2024-01-01'); // a Monday
 const weekIndex = (mondayStr) => Math.round((s2d(mondayStr) - WEEK0) / 604800000);
@@ -291,11 +300,12 @@ function buildPlan(mondayStr) {
 /* ---------------- state payload ---------------- */
 
 function statePayload(weekStr) {
-  const week = isDateStr(weekStr) ? mondayOf(weekStr) : mondayOf(todayStr());
+  const week = isDateStr(weekStr) ? mondayOf(weekStr) : mondayOf(houseToday());
   return {
     rev: db.rev,
     week,
-    today: todayStr(),
+    today: houseToday(),
+    dayStartHour: DAY_START_HOUR,
     createdAt: db.createdAt,
     people: db.people,
     settings: db.settings,
@@ -303,6 +313,42 @@ function statePayload(weekStr) {
     tasks: db.tasks,
     log: db.log,
     plan: buildPlan(week),
+  };
+}
+
+/* One person's list for the current house day: what the phone widget shows.
+   Mirrors todayInstances() in public/app.js: today's chores, plus weekly ones missed
+   earlier this week (those stay, struck through, once they're done today). */
+function todayPayload(personId) {
+  if (!personIds().includes(personId)) throw httpError(400, 'Say whose list: ?person=' + personIds().join(' or ?person='));
+  const today = houseToday();
+  const plan = buildPlan(mondayOf(today));
+  const ti = (s2d(today).getDay() + 6) % 7;
+  const born = (db.createdAt || '').slice(0, 10); // don't nag about days before the app existed
+  const items = plan.instances
+    .filter((i) => {
+      if (i.skipped || i.personId !== personId) return false;
+      if (i.freq === 'daily') return i.day === ti;
+      if (i.day === ti) return true;
+      return i.day < ti && plan.days[i.day] >= born && (!i.done || i.done.date === today);
+    })
+    .sort((a, b) => (a.day - b.day) || (b.minutes - a.minutes))
+    .map((i) => ({
+      key: i.key,
+      choreId: i.choreId,
+      name: i.name,
+      room: i.room,
+      minutes: i.minutes,
+      done: !!i.done,
+      from: i.day < ti ? DAYS_S[i.day] : null, // carried over from an earlier day this week
+    }));
+  return {
+    rev: db.rev,
+    date: today,
+    dayStartHour: DAY_START_HOUR,
+    person: personId,
+    people: db.people.map((p) => ({ id: p.id, name: p.name })),
+    items,
   };
 }
 
@@ -480,6 +526,7 @@ const MIME = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.apk': 'application/vnd.android.package-archive',
 };
 
 function sendJson(res, status, obj) {
@@ -550,6 +597,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(buf);
     }
     if (route === 'GET /api/state') return sendJson(res, 200, statePayload(url.searchParams.get('week')));
+    if (route === 'GET /api/today') return sendJson(res, 200, todayPayload(url.searchParams.get('person')));
     if (route === 'GET /api/ping') return sendJson(res, 200, { ok: true, rev: db.rev });
     if (route === 'GET /api/export') {
       const buf = Buffer.from(JSON.stringify(db, null, 2));
@@ -563,6 +611,8 @@ const server = http.createServer(async (req, res) => {
     if (api[route]) {
       const body = await readBody(req);
       api[route](body);
+      // the widget asks for just its own list back ({ view: 'today', person }) instead of the whole house
+      if (body.view === 'today') return sendJson(res, 200, todayPayload(body.person));
       return sendJson(res, 200, statePayload(body.week || url.searchParams.get('week')));
     }
     if (req.method === 'GET') return serveStatic(res, url.pathname);

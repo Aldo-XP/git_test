@@ -6,7 +6,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const d2s = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const s2d = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (s, n) => { const d = s2d(s); d.setDate(d.getDate() + n); return d2s(d); };
-const localToday = () => d2s(new Date());
+const DAY_START_HOUR = 4; // the house day turns over at 4 AM, not midnight (mirror server)
+const localToday = () => { const d = new Date(); if (d.getHours() < DAY_START_HOUR) d.setDate(d.getDate() - 1); return d2s(d); };
 const mondayOf = (s) => addDays(s, -((s2d(s).getDay() + 6) % 7));
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAYS_S = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

@@ -1,5 +1,5 @@
 /* Hearth service worker — network-first, cached shell as fallback (for when the VPN is off). */
-const CACHE = 'hearth-v4';
+const CACHE = 'hearth-v5';
 const SHELL = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-180.png'];
 
 self.addEventListener('install', (e) => {
@@ -17,6 +17,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return; // API is always live
+  if (url.pathname.endsWith('.apk')) return; // the widget app download: never worth caching
   e.respondWith(
     fetch(e.request)
       .then((res) => {

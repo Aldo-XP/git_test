@@ -106,6 +106,36 @@ via the `/hearth` skill on the PC) can read and act on the board:
 From outside the tailnet, send the invite key as a cookie (`Cookie: hearthkey=…`)
 rather than in the URL. `by` is `p1` or `p2`.
 
+- `GET /api/today?person=p1` — one person's list for the current day (what the
+  phone widget shows): `{date, person, people, items: [{key, choreId, name,
+  minutes, done, from}]}`. `from` is set on weekly chores carried over from
+  earlier in the week. `POST /api/log` with `view: "today", person` returns this
+  instead of the whole state.
+
+**The day turns over at 4 AM**, not midnight (`DAY_START_HOUR` in `server.js`,
+mirrored in `public/app.js` and the widget). A chore checked off at 1 AM counts
+for the evening before, and today's list doesn't change until morning.
+
+## Phone widget (Android)
+
+`android/` is a small Kotlin app whose whole job is a home-screen widget:
+
+- Shows **your** chores for today; tap one, then **Done** or **Cancel**.
+- Done chores are struck through and greyed out. When everything's done it
+  says **Done for the day**, and the list stays that way until 4 AM. Tap the
+  message to look back at the list (and undo something).
+- Check-offs show instantly and reach the house in the background. They wait for
+  a connection if there isn't one. The list refreshes every 30 minutes and at 4 AM.
+- Goes through the Funnel address with the invite key, so no Tailscale needed.
+
+Build + publish: `bash android/build-and-ship.sh` (Git Bash on the PC). It bakes in
+the address + invite key from `~/.hearth/config.json` (gitignored
+`android/secrets.properties`), signs with `android/keystore/` (gitignored, keep it:
+updates need the same key), and copies the APK to the mini as
+`public/hearth.apk`. On the phone, open `https://<host>:8443/hearth.apk`
+(signed in, so the invite cookie is there), install, open **Hearth**, and pick
+whose phone it is.
+
 ## Your data
 
 - Everything is one file: `data/db.json`.
