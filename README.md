@@ -128,6 +128,7 @@ busy few days never means a wall of leftovers. The Week tab still shows the whol
   chores for today below it, each with an amber ring, and HEARTH on its side down
   the right edge behind a line (it reads normally if you tip the phone left; tap it
   for the full app; tap the day's name to refresh). Rows get roomier when the list is short.
+  The list never scrolls: everything fits on the card, and a long day gets smaller type.
 - Tap a chore (anywhere on its row) and the whole widget turns into two halves: a
   **✓** on the left checks it off, a **✗** on the right backs out with nothing
   changed. Left alone, it goes back to the list after 10 seconds.
