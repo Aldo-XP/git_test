@@ -133,9 +133,12 @@ busy few days never means a wall of leftovers. The Week tab still shows the whol
   **✓** on the left checks it off, a **✗** on the right backs out with nothing
   changed. Left alone, it goes back to the list after 10 seconds.
 - Done chores get a soft brown disc and are struck through and greyed out. When
-  everything's done it just says **Enjoy your day**, nothing else, until the new
-  list at 4 AM. Tap it to look back at the list and undo something; the day's name
-  reads **‹ Sunday** then, and tapping it (or 30 seconds) goes back.
+  everything's done it shows Hearth's polar bear (scarf, mug of cocoa) and **Enjoy
+  your day**, nothing else, until the new list at 4 AM. Tap it to look back at the
+  list and undo something; the day's name reads **‹ Sunday** then, and tapping it
+  (or 30 seconds) goes back. The bear also turns up on a day with nothing on it.
+  It's drawn on the design canvas; the widget uses `drawable-nodpi/bear.png`,
+  rendered from it.
 - Check-offs show instantly and reach the house in the background. They wait for
   a connection if there isn't one. The list refreshes every 30 minutes and at 4 AM.
 - Goes through the Funnel address with the invite key, so no Tailscale needed.

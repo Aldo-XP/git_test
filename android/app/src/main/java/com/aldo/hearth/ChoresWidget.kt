@@ -282,7 +282,7 @@ private fun RowScope.ListSide(v: WidgetView, peek: Boolean, cardW: Dp, cardH: Dp
                     title = "Nothing today",
                     sub = "Go enjoy the house",
                     action = null,
-                    emoji = "☕",
+                    bear = true,
                 )
                 else -> AllDone()
             }
@@ -453,7 +453,7 @@ private fun RowScope.CheckOrCancel(ch: Chore) {
     }
 }
 
-/** Everything's checked off: just this, until the new list. Tap it to look back (and undo). */
+/** Everything's checked off: the bear and these words, until the new list. Tap to look back (and undo). */
 @Composable
 private fun AllDone() {
     Box(
@@ -464,15 +464,25 @@ private fun AllDone() {
             .semantics { contentDescription = "Enjoy your day. Show the list" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            "Enjoy your day",
-            style = TextStyle(color = Ember.ink, fontSize = 17.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Bear()
+            Spacer(GlanceModifier.height(6.dp))
+            Text(
+                "Enjoy your day",
+                style = TextStyle(color = Ember.ink, fontSize = 17.sp, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center),
+            )
+        }
     }
 }
 
+/** Hearth's polar bear (drawn on the "Hearth widget" design canvas), for the restful screens. */
 @Composable
-private fun Message(title: String, sub: String?, action: Action?, emoji: String? = null) {
+private fun Bear() {
+    Image(ImageProvider(R.drawable.bear), contentDescription = null, modifier = GlanceModifier.size(72.dp))
+}
+
+@Composable
+private fun Message(title: String, sub: String?, action: Action?, bear: Boolean = false) {
     val words = listOfNotNull(title, sub).joinToString(". ")
     val base = GlanceModifier
         .fillMaxSize()
@@ -483,7 +493,10 @@ private fun Message(title: String, sub: String?, action: Action?, emoji: String?
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (emoji != null) Text(emoji, style = TextStyle(fontSize = 24.sp))
+        if (bear) {
+            Bear()
+            Spacer(GlanceModifier.height(6.dp))
+        }
         Text(
             title,
             style = TextStyle(
